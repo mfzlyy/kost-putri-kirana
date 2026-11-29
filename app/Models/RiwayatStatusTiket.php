@@ -46,11 +46,17 @@ class RiwayatStatusTiket extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<TiketKeluhan, $this>
+     */
     public function tiket(): BelongsTo
     {
         return $this->belongsTo(TiketKeluhan::class, 'tiket_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function diubahOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diubah_oleh');

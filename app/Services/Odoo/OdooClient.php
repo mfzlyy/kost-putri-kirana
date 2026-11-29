@@ -71,6 +71,7 @@ class OdooClient
     /**
      * @param  list<mixed>  $domain
      * @param  list<string>  $fields
+     * @param  array<string, mixed>  $context
      * @return list<array<string, mixed>>
      */
     public function searchRead(string $model, array $domain, array $fields = [], ?int $limit = null, ?string $order = null, array $context = []): array
@@ -96,6 +97,7 @@ class OdooClient
      * Membuat satu catatan dan mengembalikan ID-nya.
      *
      * @param  array<string, mixed>  $nilai
+     * @param  array<string, mixed>  $context
      */
     public function create(string $model, array $nilai, array $context = []): int
     {
@@ -107,6 +109,7 @@ class OdooClient
     /**
      * @param  list<int>  $ids
      * @param  array<string, mixed>  $nilai
+     * @param  array<string, mixed>  $context
      */
     public function write(string $model, array $ids, array $nilai, array $context = []): mixed
     {
@@ -116,6 +119,7 @@ class OdooClient
     /**
      * @param  list<int>  $ids
      * @param  list<string>  $fields
+     * @param  array<string, mixed>  $context
      * @return list<array<string, mixed>>
      */
     public function read(string $model, array $ids, array $fields = [], array $context = []): array
@@ -142,6 +146,7 @@ class OdooClient
      * Memanggil method aksi pada catatan (action_post, action_create_payments, ...).
      *
      * @param  list<int>  $ids
+     * @param  array<string, mixed>  $context
      */
     public function aksi(string $model, string $method, array $ids, array $context = []): mixed
     {

@@ -38,6 +38,10 @@ final class PembacaCsv
 
         $berkas = fopen($jalur, 'rb');
 
+        if ($berkas === false) {
+            throw new RuntimeException('Berkas '.basename($jalur).' tidak dapat dibuka.');
+        }
+
         try {
             $barisPertama = fgets($berkas);
 
@@ -50,6 +54,10 @@ final class PembacaCsv
 
             rewind($berkas);
             $header = fgetcsv($berkas, null, $pemisah, '"', '');
+            if ($header === false) {
+                throw new RuntimeException('Header berkas '.basename($jalur).' tidak dapat dibaca.');
+            }
+
             $header[0] = self::buangBom((string) ($header[0] ?? ''));
             $header = array_map(fn ($nama) => mb_strtolower(trim((string) $nama)), $header);
 
@@ -97,6 +105,10 @@ final class PembacaCsv
     public static function tulis(string $jalur, array $header, iterable $baris): void
     {
         $berkas = fopen($jalur, 'wb');
+
+        if ($berkas === false) {
+            throw new RuntimeException('Berkas '.basename($jalur).' tidak dapat ditulis.');
+        }
 
         try {
             fputcsv($berkas, $header, ',', '"', '');

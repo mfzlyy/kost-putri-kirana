@@ -50,6 +50,8 @@ class Kamar extends Model
 
     /**
      * Status hunian dihitung dari kontrak aktif, tidak disimpan (ATB-01).
+     *
+     * @return Attribute<string, never>
      */
     protected function statusHunian(): Attribute
     {
@@ -62,29 +64,44 @@ class Kamar extends Model
         });
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function terisi(Builder $query): void
     {
         $query->whereHas('kontrakAktif');
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function kosong(Builder $query): void
     {
         $query->whereDoesntHave('kontrakAktif');
     }
 
+    /**
+     * @return HasMany<Kontrak, $this>
+     */
     public function kontrak(): HasMany
     {
         return $this->hasMany(Kontrak::class, 'kamar_id');
     }
 
+    /**
+     * @return HasOne<Kontrak, $this>
+     */
     public function kontrakAktif(): HasOne
     {
         return $this->hasOne(Kontrak::class, 'kamar_id')
             ->where('status_kontrak', StatusKontrak::Aktif->value);
     }
 
+    /**
+     * @return HasMany<Fasilitas, $this>
+     */
     public function fasilitas(): HasMany
     {
         return $this->hasMany(Fasilitas::class, 'kamar_id');

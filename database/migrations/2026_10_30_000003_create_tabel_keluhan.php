@@ -11,15 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement("
-            CREATE TABLE \"fasilitas\" (
-              \"id\" BIGSERIAL PRIMARY KEY,
-              \"nama_fasilitas\" varchar(100) NOT NULL,
-              \"lokasi\" varchar(60) NOT NULL,
-              \"kamar_id\" bigint,
-              \"odoo_equipment_id\" integer
+        DB::statement('
+            CREATE TABLE "fasilitas" (
+              "id" BIGSERIAL PRIMARY KEY,
+              "nama_fasilitas" varchar(100) NOT NULL,
+              "lokasi" varchar(60) NOT NULL,
+              "kamar_id" bigint,
+              "odoo_equipment_id" integer
             )
-        ");
+        ');
 
         DB::statement("COMMENT ON TABLE \"fasilitas\" IS 'Daftar fasilitas acuan (DEP-P01). Riwayat perawatan disimpan di Odoo Maintenance, bukan di web.'");
         DB::statement("COMMENT ON COLUMN \"fasilitas\".\"lokasi\" IS 'Nama kamar atau area bersama; kamar_id kosong untuk area bersama.'");
@@ -47,16 +47,16 @@ return new class extends Migration
         DB::statement("COMMENT ON TABLE \"tiket_keluhan\" IS 'Status berubah berurutan: diajukan, ditugaskan, dikerjakan, selesai (ATB-07).'");
         DB::statement("COMMENT ON COLUMN \"tiket_keluhan\".\"nomor_tiket\" IS 'Format KLH-0001.'");
 
-        DB::statement("
-            CREATE TABLE \"riwayat_status_tiket\" (
-              \"id\" BIGSERIAL PRIMARY KEY,
-              \"tiket_id\" bigint NOT NULL,
-              \"status_sebelum\" status_tiket,
-              \"status_sesudah\" status_tiket NOT NULL,
-              \"diubah_oleh\" bigint NOT NULL,
-              \"waktu_perubahan\" timestamptz NOT NULL DEFAULT (now())
+        DB::statement('
+            CREATE TABLE "riwayat_status_tiket" (
+              "id" BIGSERIAL PRIMARY KEY,
+              "tiket_id" bigint NOT NULL,
+              "status_sebelum" status_tiket,
+              "status_sesudah" status_tiket NOT NULL,
+              "diubah_oleh" bigint NOT NULL,
+              "waktu_perubahan" timestamptz NOT NULL DEFAULT (now())
             )
-        ");
+        ');
 
         DB::statement("COMMENT ON TABLE \"riwayat_status_tiket\" IS 'Jejak setiap perubahan status tiket untuk menghitung durasi penanganan (F-18).'");
 

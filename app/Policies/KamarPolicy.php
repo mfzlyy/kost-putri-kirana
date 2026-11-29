@@ -59,7 +59,7 @@ class KamarPolicy
         $kamar->loadMissing('kontrakAktif.penghuni.user');
 
         if ($kamar->kontrakAktif !== null) {
-            $nama = $kamar->kontrakAktif->penghuni?->user?->nama ?? 'penghuni';
+            $nama = $kamar->kontrakAktif->penghuni->user->nama ?? 'penghuni';
 
             return Response::deny("Kamar {$kamar->nomor_kamar} masih punya kontrak aktif atas nama {$nama}, jadi belum bisa dihapus.");
         }

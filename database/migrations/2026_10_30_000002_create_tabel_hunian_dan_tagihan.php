@@ -11,15 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement("
-            CREATE TABLE \"kamar\" (
-              \"id\" BIGSERIAL PRIMARY KEY,
-              \"nomor_kamar\" varchar(10) UNIQUE NOT NULL,
-              \"tarif_bulanan\" numeric(12,2) NOT NULL,
-              \"keterangan\" text,
-              CONSTRAINT \"ck_kamar_tarif\" CHECK (tarif_bulanan > 0)
+        DB::statement('
+            CREATE TABLE "kamar" (
+              "id" BIGSERIAL PRIMARY KEY,
+              "nomor_kamar" varchar(10) UNIQUE NOT NULL,
+              "tarif_bulanan" numeric(12,2) NOT NULL,
+              "keterangan" text,
+              CONSTRAINT "ck_kamar_tarif" CHECK (tarif_bulanan > 0)
             )
-        ");
+        ');
 
         DB::statement("COMMENT ON TABLE \"kamar\" IS 'Status terisi/kosong tidak disimpan; dihitung dari kontrak aktif (ATB-01, 3NF).'");
 

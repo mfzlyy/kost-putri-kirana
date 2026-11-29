@@ -33,7 +33,8 @@ class Format
     public static function waktuUnggah(CarbonInterface $waktu, ?CarbonInterface $sekarang = null): string
     {
         $zona = config('app.timezone');
-        $waktu = CarbonImmutable::instance($waktu)->setTimezone($zona)->locale('id');
+        $waktu = CarbonImmutable::instance($waktu)->setTimezone($zona);
+        $waktu->locale('id');
         $hariIni = CarbonImmutable::instance($sekarang ?? now())->setTimezone($zona)->startOfDay();
         $selisih = (int) $waktu->copy()->startOfDay()->diffInDays($hariIni, false);
         $jam = $waktu->format('H.i');
@@ -51,7 +52,8 @@ class Format
      */
     public static function tanggalJam(CarbonInterface $waktu): string
     {
-        $waktu = CarbonImmutable::instance($waktu)->setTimezone(config('app.timezone'))->locale('id');
+        $waktu = CarbonImmutable::instance($waktu)->setTimezone(config('app.timezone'));
+        $waktu->locale('id');
 
         return $waktu->translatedFormat('j M').', '.$waktu->format('H.i');
     }

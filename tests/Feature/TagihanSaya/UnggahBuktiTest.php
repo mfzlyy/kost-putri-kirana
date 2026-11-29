@@ -10,6 +10,7 @@ use App\Models\SinkronisasiErp;
 use App\Models\Tagihan;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -251,6 +252,19 @@ it('F-12 butir 4: unggahan kedua untuk tagihan yang sama ditolak, hanya satu pem
 
     expect(Pembayaran::query()->menunggu()->where('tagihan_id', $tagihan->id)->count())->toBe(1)
         ->and(Storage::disk('local')->allFiles('bukti-bayar'))->toHaveCount(1);
+});
+
+it('F-12: penyimpanan bukti yang gagal tidak membuat pembayaran atau mengubah status tagihan', function () {
+    $tagihan = siapkanUnggah();
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('putFileAs')->once()->andReturn(false);
+    Storage::shouldReceive('disk')->with('local')->andReturn($disk);
+
+    expect(fn () => $tagihan->unggahBukti(berkasUji('jpg', 'transfer.jpg'), now()))
+        ->toThrow(RuntimeException::class, 'Berkas bukti bayar tidak dapat disimpan.');
+
+    expect(Pembayaran::query()->where('tagihan_id', $tagihan->id)->exists())->toBeFalse()
+        ->and($tagihan->fresh()->status_tagihan)->toBe(StatusTagihan::BelumDibayar);
 });
 
 it('F-12 butir 5: kegagalan transaksi menghapus berkas, status tetap, dan penghuni bisa mencoba lagi', function () {
