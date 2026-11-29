@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -63,7 +64,7 @@ it('ATB-01 menolak insert users dengan peran admin', function () {
         'password_hash' => bcrypt('password'),
         'peran' => 'admin',
         'status_akun' => 'aktif',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('BR-06 menolak insert pengaturan_operasional dengan id = 2', function () {
@@ -79,7 +80,7 @@ it('BR-06 menolak insert pengaturan_operasional dengan id = 2', function () {
         'id' => 2,
         'tanggal_jatuh_tempo' => 10,
         'batas_peringatan_kontrak_hari' => 7,
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('BR-06 menolak tanggal_jatuh_tempo = 29', function () {
@@ -87,7 +88,7 @@ it('BR-06 menolak tanggal_jatuh_tempo = 29', function () {
         'id' => 1,
         'tanggal_jatuh_tempo' => 29,
         'batas_peringatan_kontrak_hari' => 7,
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('ATB-01 menolak dua kontrak aktif untuk kamar yang sama', function () {
@@ -143,7 +144,7 @@ it('ATB-01 menolak dua kontrak aktif untuk kamar yang sama', function () {
         'tanggal_berakhir' => '2027-10-15',
         'tarif_bulanan' => 1000000,
         'status_kontrak' => 'aktif',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('ATB-01 menerima kontrak kedua berstatus berakhir untuk kamar yang sama', function () {
@@ -248,7 +249,7 @@ it('BR-06 menolak tagihan kedua untuk kontrak dan periode yang sama', function (
         'nominal' => 1000000,
         'jatuh_tempo' => '2026-11-10',
         'status_tagihan' => 'belum_dibayar',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('ATB-03 menolak pembayaran ditolak tanpa alasan_penolakan', function () {
@@ -295,7 +296,7 @@ it('ATB-03 menolak pembayaran ditolak tanpa alasan_penolakan', function () {
         'nominal_bayar' => 1000000,
         'bukti_bayar_path' => 'bukti.jpg',
         'status_verifikasi' => 'ditolak',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('ATB-03 menolak dua pembayaran menunggu untuk tagihan yang sama', function () {
@@ -350,7 +351,7 @@ it('ATB-03 menolak dua pembayaran menunggu untuk tagihan yang sama', function ()
         'nominal_bayar' => 1000000,
         'bukti_bayar_path' => 'bukti2.jpg',
         'status_verifikasi' => 'menunggu',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('ATB-07 menolak tiket selesai tanpa biaya_perbaikan', function () {
@@ -381,7 +382,7 @@ it('ATB-07 menolak tiket selesai tanpa biaya_perbaikan', function () {
         'lokasi' => 'kamar',
         'deskripsi' => 'AC rusak',
         'status_tiket' => 'selesai',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('sinkronisasi_erp menolak jenis pembayaran yang mengisi tiket_id', function () {
@@ -390,7 +391,7 @@ it('sinkronisasi_erp menolak jenis pembayaran yang mengisi tiket_id', function (
         'referensi_unik' => 'KPK-TEST-001',
         'tiket_id' => 1,
         'status_sinkronisasi' => 'menunggu',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('sinkronisasi_erp menolak referensi_unik ganda', function () {
@@ -451,5 +452,5 @@ it('sinkronisasi_erp menolak referensi_unik ganda', function () {
         'referensi_unik' => 'KPK-PAY-001',
         'pembayaran_id' => $pembayaranId,
         'status_sinkronisasi' => 'menunggu',
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
