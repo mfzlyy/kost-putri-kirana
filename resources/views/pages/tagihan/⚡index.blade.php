@@ -33,6 +33,9 @@ new #[Title('Tagihan')] class extends Component {
     /** Pratinjau dialog hanya dihitung setelah dialog dibuka. */
     public bool $dialogDibuka = false;
 
+    /** Naik setiap dialog dibuka agar elemen <select> dipasang ulang dengan pilihan terpilih yang sinkron. */
+    public int $versiDialog = 0;
+
     public function mount(): void
     {
         $this->authorize('viewAny', Tagihan::class);
@@ -393,6 +396,7 @@ new #[Title('Tagihan')] class extends Component {
         $this->resetErrorBag();
         $this->periodeTerbit = $periodeTombol->format('Y-m');
         $this->dialogDibuka = true;
+        $this->versiDialog++;
         unset($this->pratinjau);
 
         Flux::modal('terbitkan-tagihan')->show();
@@ -688,9 +692,9 @@ new #[Title('Tagihan')] class extends Component {
             <x-slot:isi>
                 <flux:field>
                     <flux:label>Periode</flux:label>
-                    <flux:select wire:model.live="periodeTerbit" data-test="pilih-periode-terbit">
+                    <flux:select wire:key="pilih-periode-terbit-{{ $versiDialog }}" wire:model.live="periodeTerbit" data-test="pilih-periode-terbit">
                         @foreach ($this->pilihanPeriodeTerbit as $nilai)
-                            <flux:select.option value="{{ $nilai }}" wire:key="periode-{{ $nilai }}">{{ $bulanTahun(\Carbon\CarbonImmutable::parse($nilai.'-01')) }}</flux:select.option>
+                            <flux:select.option value="{{ $nilai }}" :selected="$periodeTerbit === $nilai">{{ $bulanTahun(\Carbon\CarbonImmutable::parse($nilai.'-01')) }}</flux:select.option>
                         @endforeach
                     </flux:select>
                     <flux:error name="periodeTerbit" />
