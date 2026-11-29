@@ -116,7 +116,8 @@ class OdooPeriksa extends Command
             ($pengguna['share'] ?? true) ? 'tidak' : 'ya',
         ));
 
-        $this->periksaGrup($odoo, (array) ($pengguna['all_group_ids'] ?? []));
+        $idGrup = array_values(array_filter((array) ($pengguna['all_group_ids'] ?? []), 'is_int'));
+        $this->periksaGrup($odoo, $idGrup);
         $this->periksaMataUang($odoo, $pengguna['company_id'] ?? null);
     }
 

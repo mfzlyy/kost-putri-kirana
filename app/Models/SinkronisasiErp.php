@@ -82,7 +82,7 @@ class SinkronisasiErp extends Model
     public function kirimUlang(User $pengelola): void
     {
         $baris = DB::transaction(function (): self {
-            $terkini = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $terkini = static::query()->lockForUpdate()->findOrFail($this->id);
 
             if ($terkini->status_sinkronisasi !== StatusSinkronisasi::Gagal) {
                 throw SinkronisasiTidakBisaDikirimUlang::statusBerubah();
@@ -116,6 +116,8 @@ class SinkronisasiErp extends Model
 
     /**
      * Urutan halaman Sinkronisasi: percobaan terbaru di atas, yang belum pernah dicoba di bawah, lalu ID terbaru.
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function terbaruDicoba(Builder $query): void
@@ -124,23 +126,35 @@ class SinkronisasiErp extends Model
             ->orderByDesc('sinkronisasi_erp.id');
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function gagal(Builder $query): void
     {
         $query->where('sinkronisasi_erp.status_sinkronisasi', StatusSinkronisasi::Gagal->value);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function menunggu(Builder $query): void
     {
         $query->where('sinkronisasi_erp.status_sinkronisasi', StatusSinkronisasi::Menunggu->value);
     }
 
+    /**
+     * @return BelongsTo<Pembayaran, $this>
+     */
     public function pembayaran(): BelongsTo
     {
         return $this->belongsTo(Pembayaran::class, 'pembayaran_id');
     }
 
+    /**
+     * @return BelongsTo<TiketKeluhan, $this>
+     */
     public function tiket(): BelongsTo
     {
         return $this->belongsTo(TiketKeluhan::class, 'tiket_id');

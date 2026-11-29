@@ -57,8 +57,8 @@ class PenghuniPolicy
         $penghuni->loadMissing(['user', 'kontrakAktif.kamar']);
 
         if ($penghuni->kontrakAktif !== null) {
-            $nama = $penghuni->user?->nama ?? 'Penghuni';
-            $nomor = $penghuni->kontrakAktif->kamar?->nomor_kamar ?? '-';
+            $nama = $penghuni->user->nama ?? 'Penghuni';
+            $nomor = $penghuni->kontrakAktif->kamar->nomor_kamar ?? '-';
 
             return Response::deny("{$nama} masih punya kontrak aktif di Kamar {$nomor}. Akhiri kontraknya dulu sebelum menandai keluar.");
         }

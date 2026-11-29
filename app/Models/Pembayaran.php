@@ -76,6 +76,9 @@ class Pembayaran extends Model
         ];
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function diterima(Builder $query): void
     {
@@ -84,6 +87,8 @@ class Pembayaran extends Model
 
     /**
      * Pembayaran atas tagihan dari semua kontrak milik $penghuni, termasuk kontrak lama (ATB-10).
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function milikPenghuni(Builder $query, Penghuni $penghuni): void
@@ -91,6 +96,9 @@ class Pembayaran extends Model
         $query->whereHas('tagihan.kontrak', fn (Builder $kontrak) => $kontrak->where('kontrak.penghuni_id', $penghuni->id));
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function menunggu(Builder $query): void
     {
@@ -213,6 +221,9 @@ class Pembayaran extends Model
         return ['mime' => $mime, 'ekstensi' => $ekstensi, 'ukuran' => $disk->size($jalur)];
     }
 
+    /**
+     * @return BelongsTo<Tagihan, $this>
+     */
     public function tagihan(): BelongsTo
     {
         return $this->belongsTo(Tagihan::class, 'tagihan_id');
@@ -220,6 +231,8 @@ class Pembayaran extends Model
 
     /**
      * Baris sinkronisasi ERP jenis pembayaran. Tidak ada untuk pembayaran hasil migrasi.
+     *
+     * @return HasOne<SinkronisasiErp, $this>
      */
     public function sinkronisasi(): HasOne
     {
@@ -227,6 +240,9 @@ class Pembayaran extends Model
             ->where('sinkronisasi_erp.jenis_transaksi', JenisTransaksiErp::Pembayaran->value);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function diverifikasiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');

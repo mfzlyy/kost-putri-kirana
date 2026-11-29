@@ -68,4 +68,3 @@ class UserFactory extends Factory
         ]);
     }
 }
-
