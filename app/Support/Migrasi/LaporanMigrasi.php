@@ -4,6 +4,7 @@ namespace App\Support\Migrasi;
 
 use App\Support\Format;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 /**
  * Menulis laporan kesalahan (F-09 butir 4) dan rekonsiliasi (F-09 butir 3) ke storage/app/private/migrasi/laporan.
@@ -56,14 +57,25 @@ final class LaporanMigrasi
     {
         $aliran = fopen('php://temp', 'w+b');
 
-        fputcsv($aliran, $header, ',', '"', '');
-        foreach ($baris as $kolom) {
-            fputcsv($aliran, $kolom, ',', '"', '');
+        if ($aliran === false) {
+            throw new RuntimeException('Aliran sementara laporan migrasi tidak dapat dibuka.');
         }
 
-        rewind($aliran);
-        $isi = stream_get_contents($aliran);
-        fclose($aliran);
+        try {
+            fputcsv($aliran, $header, ',', '"', '');
+            foreach ($baris as $kolom) {
+                fputcsv($aliran, $kolom, ',', '"', '');
+            }
+
+            rewind($aliran);
+            $isi = stream_get_contents($aliran);
+        } finally {
+            fclose($aliran);
+        }
+
+        if ($isi === false) {
+            throw new RuntimeException('Aliran sementara laporan migrasi tidak dapat dibaca.');
+        }
 
         $disk = Storage::disk('local');
         $disk->put(self::FOLDER.'/'.$nama, $isi);

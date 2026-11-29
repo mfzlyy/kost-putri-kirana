@@ -38,6 +38,8 @@ class Fasilitas extends Model
     /**
      * Fasilitas yang boleh dipilih untuk satu lokasi keluhan: milik kamar itu, atau area bersama (tanpa kamar).
      * Lokasi kamar tanpa kamar (penghuni belum berkontrak) tidak menghasilkan apa pun.
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function untukLokasi(Builder $query, LokasiKeluhan $lokasi, ?Kamar $kamar = null): void
@@ -79,12 +81,17 @@ class Fasilitas extends Model
 
     /**
      * Kamar pemilik fasilitas; null untuk fasilitas area bersama.
+     *
+     * @return BelongsTo<Kamar, $this>
      */
     public function kamar(): BelongsTo
     {
         return $this->belongsTo(Kamar::class, 'kamar_id');
     }
 
+    /**
+     * @return HasMany<TiketKeluhan, $this>
+     */
     public function tiketKeluhan(): HasMany
     {
         return $this->hasMany(TiketKeluhan::class, 'fasilitas_id');

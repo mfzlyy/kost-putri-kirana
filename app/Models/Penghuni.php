@@ -53,39 +53,56 @@ class Penghuni extends Model
 
     /**
      * Nomor identitas tersamar: dua digit pertama, tanda * di tengah, empat digit terakhir (NFR-02).
+     *
+     * @return Attribute<string, never>
      */
     protected function noIdentitasTersamar(): Attribute
     {
-        return Attribute::get(function (): string {
-            $nomor = (string) $this->no_identitas_enc;
-            $panjang = mb_strlen($nomor);
-
-            if ($panjang <= 6) {
-                return str_repeat('*', $panjang);
-            }
-
-            return mb_substr($nomor, 0, 2)
-                .str_repeat('*', $panjang - 6)
-                .mb_substr($nomor, -4);
-        });
+        return Attribute::get($this->samarkanIdentitas(...));
     }
 
+    private function samarkanIdentitas(): string
+    {
+        $nomor = (string) $this->no_identitas_enc;
+        $panjang = mb_strlen($nomor);
+
+        if ($panjang <= 6) {
+            return str_repeat('*', $panjang);
+        }
+
+        return mb_substr($nomor, 0, 2)
+            .str_repeat('*', $panjang - 6)
+            .mb_substr($nomor, -4);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /**
+     * @return HasMany<Kontrak, $this>
+     */
     public function kontrak(): HasMany
     {
         return $this->hasMany(Kontrak::class, 'penghuni_id');
     }
 
+    /**
+     * @return HasOne<Kontrak, $this>
+     */
     public function kontrakAktif(): HasOne
     {
         return $this->hasOne(Kontrak::class, 'penghuni_id')
             ->where('status_kontrak', StatusKontrak::Aktif->value);
     }
 
+    /**
+     * @return HasMany<TiketKeluhan, $this>
+     */
     public function tiketKeluhan(): HasMany
     {
         return $this->hasMany(TiketKeluhan::class, 'penghuni_id');

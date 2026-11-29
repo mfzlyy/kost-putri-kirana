@@ -71,11 +71,17 @@ class User extends Authenticatable
             : $initials;
     }
 
+    /**
+     * @return HasOne<Penghuni, $this>
+     */
     public function penghuni(): HasOne
     {
         return $this->hasOne(Penghuni::class, 'user_id');
     }
 
+    /**
+     * @return HasOne<Vendor, $this>
+     */
     public function vendor(): HasOne
     {
         return $this->hasOne(Vendor::class, 'user_id');

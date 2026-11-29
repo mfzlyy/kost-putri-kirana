@@ -108,10 +108,10 @@ class TiketKeluhan extends Model
     public static function ajukanKeluhan(Penghuni $penghuni, LokasiKeluhan $lokasi, Fasilitas $fasilitas, string $deskripsi, User $pengaju): self
     {
         try {
-            return static::ajukanDalamTransaksi($penghuni, $lokasi, $fasilitas, $deskripsi, $pengaju);
+            return self::ajukanDalamTransaksi($penghuni, $lokasi, $fasilitas, $deskripsi, $pengaju);
         } catch (UniqueConstraintViolationException) {
             try {
-                return static::ajukanDalamTransaksi($penghuni, $lokasi, $fasilitas, $deskripsi, $pengaju);
+                return self::ajukanDalamTransaksi($penghuni, $lokasi, $fasilitas, $deskripsi, $pengaju);
             } catch (UniqueConstraintViolationException $e) {
                 throw new KeluhanGagalDikirim($e);
             }
@@ -139,9 +139,9 @@ class TiketKeluhan extends Model
                 return $kembar;
             }
 
-            static::pastikanLokasiSesuai($penghuni, $lokasi, $fasilitas);
+            self::pastikanLokasiSesuai($penghuni, $lokasi, $fasilitas);
 
-            $tiket = (new static)->forceFill([
+            $tiket = static::query()->newModelInstance()->forceFill([
                 'nomor_tiket' => static::nomorBerikutnya(),
                 'penghuni_id' => $penghuni->id,
                 'fasilitas_id' => $fasilitas->id,
@@ -199,13 +199,13 @@ class TiketKeluhan extends Model
     public function tugaskanVendor(Vendor $vendor, string $jenisKerusakan, string $instruksi, User $pengelola): void
     {
         DB::transaction(function () use ($vendor, $jenisKerusakan, $instruksi, $pengelola) {
-            $terkini = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $terkini = static::query()->lockForUpdate()->findOrFail($this->id);
 
             if ($terkini->status_tiket !== StatusTiket::Diajukan) {
                 throw TiketSudahDitugaskan::sudahDitugaskan();
             }
 
-            $vendorTerkini = Vendor::query()->with('user')->findOrFail($vendor->getKey());
+            $vendorTerkini = Vendor::query()->with('user')->findOrFail($vendor->id);
 
             if ($vendorTerkini->user?->status_akun !== StatusAkun::Aktif) {
                 throw VendorTidakAktif::nonaktif();
@@ -241,7 +241,7 @@ class TiketKeluhan extends Model
     public function mulaiKerjakan(User $vendorUser): void
     {
         DB::transaction(function () use ($vendorUser) {
-            $terkini = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $terkini = static::query()->lockForUpdate()->findOrFail($this->id);
 
             if ($terkini->status_tiket !== StatusTiket::Ditugaskan) {
                 throw StatusTiketBerubah::sudahBerubah();
@@ -271,7 +271,7 @@ class TiketKeluhan extends Model
     public function selesaikan(int $biaya, User $vendorUser): void
     {
         DB::transaction(function () use ($biaya, $vendorUser) {
-            $terkini = static::query()->with('fasilitas')->lockForUpdate()->findOrFail($this->getKey());
+            $terkini = static::query()->with('fasilitas')->lockForUpdate()->findOrFail($this->id);
 
             if ($terkini->status_tiket !== StatusTiket::Dikerjakan) {
                 throw StatusTiketBerubah::sudahBerubah();
@@ -359,6 +359,8 @@ class TiketKeluhan extends Model
 
     /**
      * Antrean kerja kantor: tiket diajukan di atas, lalu status lain; di tiap kelompok yang terlama di atas (F-17 butir 1 dan 4).
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function antreanKantor(Builder $query): void
@@ -368,6 +370,9 @@ class TiketKeluhan extends Model
             ->orderBy('tiket_keluhan.id');
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function milikPenghuni(Builder $query, Penghuni $penghuni): void
     {
@@ -376,6 +381,8 @@ class TiketKeluhan extends Model
 
     /**
      * Tiket yang ditugaskan kepada vendor ini (ATB-08).
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function milikVendor(Builder $query, Vendor $vendor): void
@@ -383,27 +390,42 @@ class TiketKeluhan extends Model
         $query->where('tiket_keluhan.vendor_id', $vendor->id);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function ditugaskanKe(Builder $query, Vendor $vendor): void
     {
         $query->where('tiket_keluhan.vendor_id', $vendor->id);
     }
 
+    /**
+     * @return BelongsTo<Penghuni, $this>
+     */
     public function penghuni(): BelongsTo
     {
         return $this->belongsTo(Penghuni::class, 'penghuni_id');
     }
 
+    /**
+     * @return BelongsTo<Fasilitas, $this>
+     */
     public function fasilitas(): BelongsTo
     {
         return $this->belongsTo(Fasilitas::class, 'fasilitas_id');
     }
 
+    /**
+     * @return BelongsTo<Vendor, $this>
+     */
     public function vendor(): BelongsTo
     {
         return $this->belongsTo(Vendor::class, 'vendor_id');
     }
 
+    /**
+     * @return HasMany<RiwayatStatusTiket, $this>
+     */
     public function riwayatStatus(): HasMany
     {
         return $this->hasMany(RiwayatStatusTiket::class, 'tiket_id')
@@ -411,6 +433,9 @@ class TiketKeluhan extends Model
             ->orderBy('id');
     }
 
+    /**
+     * @return HasMany<SinkronisasiErp, $this>
+     */
     public function sinkronisasi(): HasMany
     {
         return $this->hasMany(SinkronisasiErp::class, 'tiket_id');

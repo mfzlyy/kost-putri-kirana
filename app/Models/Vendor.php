@@ -38,6 +38,8 @@ class Vendor extends Model
 
     /**
      * Vendor yang akunnya aktif (peran vendor), urut nama; dasar pilihan penugasan tiket (F-17).
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function aktif(Builder $query): void
@@ -49,11 +51,17 @@ class Vendor extends Model
             ->orderBy('vendor.id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /**
+     * @return HasMany<TiketKeluhan, $this>
+     */
     public function tiketKeluhan(): HasMany
     {
         return $this->hasMany(TiketKeluhan::class, 'vendor_id');

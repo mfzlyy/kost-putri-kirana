@@ -86,6 +86,9 @@ class Kontrak extends Model
         return $this->tanggal_mulai->toDateString() < self::hariIni($tanggal)->toDateString();
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function aktif(Builder $query): void
     {
@@ -94,6 +97,8 @@ class Kontrak extends Model
 
     /**
      * Kontrak aktif yang tanggal berakhirnya jatuh antara hari ini dan $hari hari ke depan (F-08).
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function akanBerakhir(Builder $query, int $hari, ?CarbonInterface $tanggal = null): void
@@ -110,6 +115,8 @@ class Kontrak extends Model
     /**
      * Kontrak aktif yang tanggal berakhirnya paling lambat $hari hari dari hari ini, termasuk yang sudah lewat
      * tetapi belum diakhiri otomatis (daftar peringatan F-08).
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function perluPeringatan(Builder $query, int $hari, ?CarbonInterface $tanggal = null): void
@@ -120,6 +127,8 @@ class Kontrak extends Model
 
     /**
      * Kontrak aktif yang tanggal berakhirnya sudah lewat. Kontrak yang berakhir hari ini masih aktif sampai hari ini selesai.
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function kedaluwarsa(Builder $query, ?CarbonInterface $tanggal = null): void
@@ -136,6 +145,8 @@ class Kontrak extends Model
      *
      * Strategi "penuh": bila kontrak lama dan penerusnya sama-sama menyentuh bulan itu, hanya kontrak lama yang
      * ditagih. Strategi "prorata": keduanya ditagih sesuai harinya. Tanpa $strategi dipakai config kirana.tagihan.parsial.
+     *
+     * @param  Builder<self>  $query
      *
      * @throws KonfigurasiTagihanTidakValid
      */
@@ -243,7 +254,7 @@ class Kontrak extends Model
             $terkunci = $this->kunciDanPastikanAktif();
 
             if ($tanggalKeluar !== null) {
-                $terkunci->tanggal_berakhir = $tanggalKeluar->toDateString();
+                $terkunci->fill(['tanggal_berakhir' => $tanggalKeluar->toDateString()]);
             }
 
             $terkunci->forceFill(['status_kontrak' => StatusKontrak::Berakhir])->save();
@@ -291,7 +302,7 @@ class Kontrak extends Model
      */
     private function kunciDanPastikanAktif(): self
     {
-        $terkunci = static::query()->lockForUpdate()->findOrFail($this->getKey());
+        $terkunci = static::query()->lockForUpdate()->findOrFail($this->id);
 
         if ($terkunci->status_kontrak !== StatusKontrak::Aktif) {
             throw new KontrakSudahBerakhir;
@@ -300,16 +311,25 @@ class Kontrak extends Model
         return $terkunci;
     }
 
+    /**
+     * @return BelongsTo<Penghuni, $this>
+     */
     public function penghuni(): BelongsTo
     {
         return $this->belongsTo(Penghuni::class, 'penghuni_id');
     }
 
+    /**
+     * @return BelongsTo<Kamar, $this>
+     */
     public function kamar(): BelongsTo
     {
         return $this->belongsTo(Kamar::class, 'kamar_id');
     }
 
+    /**
+     * @return HasMany<Tagihan, $this>
+     */
     public function tagihan(): HasMany
     {
         return $this->hasMany(Tagihan::class, 'kontrak_id');

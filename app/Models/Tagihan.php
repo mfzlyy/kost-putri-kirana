@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -78,6 +79,8 @@ class Tagihan extends Model
      * Tagihan tunggakan pada $tanggal (ATB-05). Tidak disimpan, selalu dihitung:
      * belum lunas, $tanggal lewat jatuh tempo, dan tidak ada bukti berstatus menunggu
      * yang diunggah paling lambat pada tanggal jatuh tempo.
+     *
+     * @param  Builder<self>  $query
      */
     #[Scope]
     protected function tunggakan(Builder $query, ?CarbonInterface $tanggal = null): void
@@ -92,6 +95,9 @@ class Tagihan extends Model
             });
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
     #[Scope]
     protected function milikPenghuni(Builder $query, Penghuni $penghuni): void
     {
@@ -134,6 +140,9 @@ class Tagihan extends Model
         return (int) $this->jatuh_tempo->diffInDays(CarbonImmutable::parse(self::tanggalKalender($tanggal)));
     }
 
+    /**
+     * @return Attribute<int, never>
+     */
     protected function hariTerlambat(): Attribute
     {
         return Attribute::get(fn (): int => $this->hariTerlambatPada());
@@ -162,7 +171,7 @@ class Tagihan extends Model
     public static function terbitkanPeriode(CarbonInterface $periode): HasilPenerbitan
     {
         return DB::transaction(function () use ($periode) {
-            $rencana = static::susunRencanaPeriode($periode);
+            $rencana = self::susunRencanaPeriode($periode);
 
             $dibuat = 0;
             $dilewati = $rencana['dilewati'];
@@ -173,7 +182,7 @@ class Tagihan extends Model
                 try {
                     // Savepoint sendiri: pelanggaran indeks unik tidak boleh menggagalkan transaksi luar.
                     DB::transaction(function () use ($baris, $rencana) {
-                        (new static)->forceFill([
+                        static::query()->newModelInstance()->forceFill([
                             'kontrak_id' => $baris['kontrak']->id,
                             'periode' => $rencana['periode']->toDateString(),
                             'nominal' => $baris['nominal'],
@@ -207,7 +216,7 @@ class Tagihan extends Model
      */
     public static function pratinjauPeriode(CarbonInterface $periode): HasilPenerbitan
     {
-        $rencana = static::susunRencanaPeriode($periode);
+        $rencana = self::susunRencanaPeriode($periode);
         $baris = collect($rencana['baris']);
 
         return new HasilPenerbitan(
@@ -256,7 +265,7 @@ class Tagihan extends Model
         $dilewati = 0;
 
         foreach ($kontrak as $item) {
-            if ($item->sudah_ditagih) {
+            if ($item->getAttribute('sudah_ditagih')) {
                 $dilewati++;
 
                 continue;
@@ -298,6 +307,10 @@ class Tagihan extends Model
             $berkas,
             Str::uuid()->toString().'.'.$ekstensi,
         );
+
+        if ($jalur === false) {
+            throw new RuntimeException('Berkas bukti bayar tidak dapat disimpan.');
+        }
 
         try {
             return DB::transaction(function () use ($jalur, $tanggalBayar) {
@@ -354,17 +367,25 @@ class Tagihan extends Model
 
     /**
      * Pembayaran terbaru (unggahan terakhir) tagihan ini; dimuat sekaligus untuk semua tagihan lewat with().
+     *
+     * @return HasOne<Pembayaran, $this>
      */
     public function pembayaranTerakhir(): HasOne
     {
         return $this->hasOne(Pembayaran::class, 'tagihan_id')->latestOfMany(['diunggah_pada', 'id']);
     }
 
+    /**
+     * @return BelongsTo<Kontrak, $this>
+     */
     public function kontrak(): BelongsTo
     {
         return $this->belongsTo(Kontrak::class, 'kontrak_id');
     }
 
+    /**
+     * @return HasMany<Pembayaran, $this>
+     */
     public function pembayaran(): HasMany
     {
         return $this->hasMany(Pembayaran::class, 'tagihan_id');

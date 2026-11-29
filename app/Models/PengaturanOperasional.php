@@ -60,6 +60,9 @@ class PengaturanOperasional extends Model
         return $this->tanggal_jatuh_tempo !== null;
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function diperbaruiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diperbarui_oleh');
