@@ -1,6 +1,6 @@
 # Inventaris Teks Antarmuka
 
-Disusun untuk Prompt 20D. Nomor baris merujuk berkas **sebelum** perubahan Prompt 20D (commit `1c22814`).
+Disusun untuk Prompt 20D. Nomor baris merujuk berkas **sebelum** perubahan Prompt 20D (commit `1c22814`), kecuali entri Dasbor dari Prompt 22.
 
 Aturan keputusan ada di `docs/design/DESIGN.md`, bagian Penulisan.
 
@@ -18,13 +18,13 @@ Aturan keputusan ada di `docs/design/DESIGN.md`, bagian Penulisan.
 
 | Peran | TETAP | PERSINGKAT | HAPUS | Jumlah |
 | --- | ---: | ---: | ---: | ---: |
-| Pemilik | 8 | 0 | 1 | 9 |
+| Pemilik | 22 | 0 | 1 | 23 |
 | Pengelola | 419 | 8 | 8 | 435 |
 | Penghuni | 109 | 0 | 0 | 109 |
 | Vendor | 41 | 0 | 0 | 41 |
 | Tamu/Masuk | 16 | 0 | 2 | 18 |
 | Semua | 301 | 3 | 0 | 304 |
-| **Jumlah** | **894** | **11** | **11** | **916** |
+| **Jumlah** | **908** | **11** | **11** | **930** |
 
 ## Pemilik
 
@@ -37,8 +37,22 @@ Aturan keputusan ada di `docs/design/DESIGN.md`, bagian Penulisan.
 | 5 | Pengaturan (hanya lihat) | `resources/views/pages/pengaturan/⚡index.blade.php:155` | judul kartu | Batas Peringatan | TETAP |  | Label |
 | 6 | Pengaturan (hanya lihat) | `resources/views/pages/pengaturan/⚡index.blade.php:157` | meta/keterangan kecil | {n} hari / Belum diatur | TETAP |  | Data |
 | 7 | Kontrak | `resources/views/pages/kontrak/⚡index.blade.php:273` | kotak info/catatan | Pengelola belum mengatur batasnya di Pengaturan. | HAPUS |  | Mengulang "Batas peringatan belum diatur.", keputusan tim |
-| 8 | Dasbor | `resources/views/pages/halaman-disiapkan.blade.php:4` | keadaan kosong | Halaman ini sedang disiapkan. | TETAP |  | Keadaan kosong |
-| 9 | Dasbor | `routes/web.php:33` | judul | Dasbor | TETAP |  | Judul |
+| 8 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | judul | Dasbor | TETAP |  | Sama dengan menu |
+| 9 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | tombol | Laporan Keuangan | TETAP |  | Tautan bila URL tersedia |
+| 10 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | label | Kamar Terisi, Kamar Kosong, Tingkat Hunian, Kontrak Berakhir | TETAP |  | Ringkasan hunian |
+| 11 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | keterangan | dari {total} kamar; siap disewa; -; {terisi} dari {total} kamar; dalam {batas} hari; Batas belum diatur | TETAP |  | Rincian hunian dan kontrak |
+| 12 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | judul bagian | Tagihan {Bulan} Per Kamar | TETAP |  | Papan kamar |
+| 13 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | keterangan | Jatuh Tempo {tanggal} {Bulan}; Jatuh Tempo Belum Diatur | TETAP |  | Jadwal dan tautan ke Pengaturan |
+| 14 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | keadaan kosong dan status | Belum ada data kamar.; Kosong | TETAP |  | Papan kamar |
+| 15 | Dasbor | `app/Support/DasborPemilik.php` | status | Telat {n} Hari; Lunas; Menunggu; Belum Bayar; Belum Terbit | TETAP |  | Status tagihan per kamar |
+| 16 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | label | Sudah Masuk, Menunggu Dicek, Tunggakan | TETAP |  | Ringkasan tagihan |
+| 17 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | keterangan | dari {nominal} tagihan {Bulan}; Kamar {daftar}; {n} tagihan; Tidak ada bukti menunggu; {m} penghuni, {n} tagihan; Tidak ada tunggakan | TETAP |  | Rincian ringkasan tagihan |
+| 18 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | judul bagian dan keadaan kosong | Perlu Perhatian; Tidak ada hal yang perlu perhatian. | TETAP |  | Daftar tindak lanjut |
+| 19 | Dasbor | `app/Support/DasborPemilik.php` | kategori dan ringkasan | Tagihan; {Nama}, Kamar {no}, belum melunasi {Bulan}; Bukti diunggah {j M}. | TETAP |  | Tunggakan |
+| 20 | Dasbor | `app/Support/DasborPemilik.php` | kategori, ringkasan dan status | Kontrak; Kontrak {Nama}, Kamar {no}, berakhir {j F}; Lewat {n} Hari; {n} Hari Lagi; Hari Ini | TETAP |  | Kontrak berakhir |
+| 21 | Dasbor | `app/Support/DasborPemilik.php` | kategori dan ringkasan | Keluhan; {Fasilitas} {Kamar no atau Area Bersama} belum ditugaskan; Sejak {j M} | TETAP |  | Keluhan belum ditugaskan |
+| 22 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | judul bagian dan keterangan | Keluhan; Rata-rata selesai {durasi}.; Belum ada keluhan selesai. | TETAP |  | Ringkasan keluhan |
+| 23 | Dasbor | `resources/views/pages/dashboard/⚡index.blade.php` | label pembaca layar | Ringkasan hunian; Ringkasan tagihan | TETAP |  | Nama bagian |
 
 ## Pengelola
 

@@ -63,14 +63,17 @@
                 $bahaya = ($item['nada'] ?? 'biasa') === 'bahaya';
                 $kunci = $item['kunci'] ?? null;
                 $tandaNada = $bahaya ? ['data-nada' => 'bahaya'] : [];
+                $href = $item['href'] ?? null;
+                $tag = filled($href) ? 'a' : 'div';
             @endphp
-            <div {{ $atribut($tandaNada)->class(['ringkasan-sel', 'text-status-late' => $bahaya]) }}>
+            <{{ $tag }} @if ($tag === 'a') href="{{ $href }}" wire:navigate @endif
+                {{ $atribut($tandaNada)->class(['ringkasan-sel', 'baris-klik' => $tag === 'a', 'text-status-late' => $bahaya]) }}>
                 <div {{ $atribut($kunci ? ['data-test' => "ringkasan-{$kunci}-label"] : [])->class(['teks-kolom', 'text-status-late!' => $bahaya]) }}>{{ $item['label'] }}</div>
                 <div {{ $atribut($kunci ? ['data-test' => "ringkasan-{$kunci}"] : [])->class(['ringkasan-nilai teks-angka']) }}>{{ $item['nilai'] }}</div>
                 @if (filled($item['keterangan'] ?? null))
                     <div {{ $atribut($kunci ? ['data-test' => "ringkasan-{$kunci}-keterangan"] : [])->class(['teks-bantuan ringkasan-sel-keterangan', 'text-status-late!' => $bahaya]) }}>{{ $item['keterangan'] }}</div>
                 @endif
-            </div>
+            </{{ $tag }}>
         @endforeach
     </div>
 </section>

@@ -3,34 +3,18 @@
 use App\Http\Controllers\BuktiBayarController;
 use Illuminate\Support\Facades\Route;
 
-/*
-|--------------------------------------------------------------------------
-| Aturan akses Dashboard (F-21)
-|--------------------------------------------------------------------------
-|
-| [ASUMSI] ISU-05 (akses pengelola ke dashboard dan laporan ERP) belum diputuskan,
-| jadi Dashboard hanya untuk pemilik. Ubah daftar ini bila pemilik memutuskan lain.
-|
-*/
-$peranDashboard = 'pemilik';
-
-// Halaman fitur yang belum dibuat: hanya judul dan teks "sedang disiapkan", tanpa data.
-$disiapkan = function (string $uri, string $nama, string $judul, string $kode): void {
-    Route::view($uri, 'pages::halaman-disiapkan', ['judul' => $judul, 'kode' => $kode])->name($nama);
-};
-
 Route::redirect('/', '/beranda')->name('home');
 
-Route::middleware(['auth', 'akun.aktif'])->group(function () use ($peranDashboard, $disiapkan) {
+Route::middleware(['auth', 'akun.aktif'])->group(function () {
     Route::get('beranda', fn () => redirect()->route(auth()->user()->peran->halamanUtama()))
         ->name('beranda');
 
     // Berkas bukti bayar dari disk privat. Tanpa batas peran di route: akses ditentukan PembayaranPolicy::view.
     Route::get('bukti-bayar/{pembayaran}', [BuktiBayarController::class, 'tampil'])->name('bukti-bayar.tampil');
 
-    // Pemilik
-    Route::middleware('peran:'.$peranDashboard)->group(function () use ($disiapkan) {
-        $disiapkan('dashboard', 'dashboard', 'Dasbor', 'F-21');
+    // ISU-05: Dasbor (F-21) khusus pemilik.
+    Route::middleware('peran:pemilik')->group(function () {
+        Route::livewire('dashboard', 'pages::dashboard.index')->name('dashboard');
     });
 
     // Pengelola

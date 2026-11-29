@@ -565,6 +565,16 @@ textarea {
         grid-template-columns: repeat(var(--kolom), minmax(0, 1fr));
     }
 }
+
+@container (min-width: 600px) {
+    .ringkasan-hunian .ringkasan-isi:not([data-turun='1'], [data-turun='2']) {
+        grid-template-columns: repeat(var(--kolom), minmax(0, 1fr));
+    }
+}
+
+.kunci-dasbor {
+    padding-block-start: 8px;
+}
 /* Tombol Flux standar 44px; padding 0 18px, radius 8px, huruf 15px berat 600. */
 [data-flux-button] {
     height: 44px;

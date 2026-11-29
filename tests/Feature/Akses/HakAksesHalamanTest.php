@@ -81,15 +81,7 @@ it('F-03: halaman 403 tidak menampilkan pesan exception atau stack trace', funct
         ->assertDontSee('vendor/laravel');
 });
 
-it('F-03: halaman yang belum dibuat menampilkan teks sedang disiapkan tanpa data', function () {
-    $this->actingAs(User::factory()->pemilik()->create())
-        ->get('/dashboard')
-        ->assertOk()
-        ->assertSee('Dasbor')
-        ->assertSee('Halaman ini sedang disiapkan.');
-});
-
-it('F-03: dashboard hanya untuk pemilik (ASUMSI ISU-05)', function () {
+it('F-03: dasbor hanya untuk pemilik (keputusan ISU-05)', function () {
     $this->actingAs(User::factory()->pengelola()->create())
         ->get('/dashboard')
         ->assertForbidden();
