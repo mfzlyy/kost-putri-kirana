@@ -646,3 +646,49 @@ it('daftar dan ringkasan memakai Format::rupiah dan tidak mengubah data', functi
     expect(Tagihan::query()->orderBy('id')->pluck('status_tagihan', 'id')->all())->toBe($sebelum)
         ->and($t['05']->fresh()->status_tagihan)->toBe(StatusTagihan::BelumDibayar);
 });
+
+it('dropdown periode di dialog terbitkan menandai periode terpilih dan memasang ulang select tiap dialog dibuka', function () {
+    buatKontrakUji('01', 'Anisa Putri');
+    $pengelola = User::factory()->pengelola()->create();
+
+    $ambilSelect = function ($komponen): string {
+        expect(preg_match('/<select[^>]*data-test="pilih-periode-terbit"[^>]*>.*?<\/select>/s', $komponen->html(), $cocok))->toBe(1);
+
+        return $cocok[0];
+    };
+
+    $opsiTerpilih = function (string $selectHtml): array {
+        preg_match_all('/<option\b([^>]*)>/s', $selectHtml, $opsi);
+        $terpilih = [];
+
+        foreach ($opsi[1] as $atribut) {
+            expect(substr_count($atribut, 'wire:key='))->toBe(1);
+
+            if (preg_match('/\bselected\b/', $atribut) === 1 && preg_match('/\bvalue="([^"]+)"/', $atribut, $nilai) === 1) {
+                $terpilih[] = $nilai[1];
+            }
+        }
+
+        return $terpilih;
+    };
+
+    $komponen = halamanTagihan($pengelola)->call('bukaTerbit');
+    $selectPertama = $ambilSelect($komponen);
+
+    expect($selectPertama)->toContain('wire:key="pilih-periode-terbit-1"')
+        ->and($opsiTerpilih($selectPertama))->toBe(['2026-11']);
+
+    // Mengganti pilihan di dalam dialog memperbarui opsi terpilih tanpa mengubah wire:key select.
+    $komponen->set('periodeTerbit', '2026-10');
+    $selectDiubah = $ambilSelect($komponen);
+
+    expect($selectDiubah)->toContain('wire:key="pilih-periode-terbit-1"')
+        ->and($opsiTerpilih($selectDiubah))->toBe(['2026-10']);
+
+    // Setelah menerbitkan November dan membuka dialog lagi untuk Desember, select mendapat wire:key baru dengan Desember terpilih.
+    $komponen->set('periodeTerbit', '2026-11')->call('terbitkan')->call('bukaTerbit');
+    $selectKedua = $ambilSelect($komponen);
+
+    expect($selectKedua)->toContain('wire:key="pilih-periode-terbit-2"')
+        ->and($opsiTerpilih($selectKedua))->toBe(['2026-12']);
+});
