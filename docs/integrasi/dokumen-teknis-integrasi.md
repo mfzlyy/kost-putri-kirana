@@ -252,7 +252,7 @@ Peralatan (`maintenance.equipment`) dibuat oleh pengelola/F-28, bukan oleh integ
 
 Untuk pengiriman pembayaran, `pesan_error` yang disimpan web diringkas lagi; lihat bagian 8.4.
 
-## 5. Bahan ISU-10 (laporan keuangan)
+## 5. Keputusan ISU-10 (laporan keuangan)
 
 Angka November 2026 dari data uji (`odoo:uji-alur`, hanya faktur berstatus posted dengan `invoice_date` pada bulan itu):
 
@@ -273,7 +273,31 @@ Menu laporan yang dapat dibuka pengguna integrasi (gambaran, bukan penilaian kec
 - Maintenance / Reporting / Losses Analysis, Maintenance Requests Analysis, Overall Equipment Effectiveness (OEE)
 - Purchase / Reporting / Purchase
 
-Daftar ini tidak memuat laporan berjudul Profit and Loss atau Balance Sheet. Daftar hanya mencerminkan menu yang terlihat oleh pengguna integrasi; pengguna dengan hak Accounting yang lebih tinggi bisa melihat lebih banyak. Penilaian akhir, apakah laporan bawaan Invoicing sudah cukup atau perlu `account_financial_report` dari OCA, diputuskan tim dan dikerjakan manual. Modul pihak ketiga belum dipasang.
+Daftar ini tidak memuat laporan berjudul Profit and Loss atau Balance Sheet. Daftar hanya mencerminkan menu yang terlihat oleh pengguna integrasi; pengguna dengan hak Accounting yang lebih tinggi bisa melihat lebih banyak.
+
+PRD hanya membutuhkan laporan keuangan sederhana: pemasukan, pengeluaran, dan selisih per bulan.
+
+| Kriteria | A. Laporan bawaan Invoicing (Invoice Analysis) | B. OCA `account_financial_report` | C. Rekap dari web |
+|---|---|---|---|
+| Biaya total | Gratis, tanpa modul tambahan | Gratis (AGPL-3.0), tetapi tiga modul pihak ketiga harus diperbarui tiap upgrade Odoo: `account_financial_report`, `date_range`, dan `report_xlsx` | Perlu fitur web baru di luar PRD |
+| Kecepatan | Langsung bisa dipakai dengan filter dan pengelompokan | Perlu menyalin modul ke `docker/odoo/addons`, memasang, lalu menguji | Paling lama |
+| Kemudahan belajar | Satu menu, tampilan pivot | Laporan akuntansi formal (General Ledger, Trial Balance, Aged Partner, Journal Ledger, Open Items, VAT), bukan laporan pemasukan dan pengeluaran sederhana | Tidak dinilai |
+| Skalabilitas | Cukup untuk 8 kamar dan tiga jenis transaksi | Lebih lengkap bila nanti perlu akuntansi formal | Bertentangan dengan peran Odoo sebagai back-office |
+
+**Keputusan: A, gunakan Invoice Analysis bawaan Invoicing.** Filter status **Posted**, pilih bulan laporan pada **Invoice Date**, lalu kelompokkan menurut **Type** dengan ukuran **Total**. **Customer Invoice** adalah pemasukan, **Vendor Bill** adalah pengeluaran (ambil besarnya tanpa tanda minus pada pivot), dan selisih = pemasukan − pengeluaran. Lihat [panduan laporan bulanan](../setup/odoo.md#61-keuangan-dan-akuntansi-f-26).
+
+Opsi B tidak menyediakan laporan sederhana yang diminta dan menambah beban perawatan. Modul pihak ketiga tidak dipasang (keputusan ISU-10). Profit and Loss dalam dokumentasi Odoo 19.0 berada di aplikasi Accounting penuh, yang menurut halaman Editions termasuk Odoo Enterprise. Opsi C di luar cakupan.
+
+**Hasil verifikasi panduan [BELUM DICEK DI INSTANCE].** Belum ada pembacaan ulang angka November 2026 maupun konfirmasi nama menu dengan hak **Invoicing** penuh. Angka dan daftar menu di atas adalah bahan verifikasi sebelumnya, bukan hasil uji panduan baru.
+
+**Sumber** (acuan riset 29 November 2026):
+
+- [Odoo 19.0 Documentation: Accounting › Reporting](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting.html) dan [Odoo Editions](https://www.odoo.com/page/editions).
+- [Kode laporan faktur Odoo 19.0](https://github.com/odoo/odoo/blob/19.0/addons/account/report/account_invoice_report.py) dan [konfigurasi tampilan](https://github.com/odoo/odoo/blob/19.0/addons/account/report/account_invoice_report_view.xml): tanda total tagihan vendor, label ukuran, dan filter bawaan.
+- [OCA account-financial-reporting: README 19.0](https://github.com/OCA/account-financial-reporting/tree/19.0) dan [manifest `account_financial_report`](https://github.com/OCA/account-financial-reporting/blob/19.0/account_financial_report/__manifest__.py), versi 19.0.0.0.27, bergantung pada `account`, `date_range`, dan `report_xlsx`.
+- [OCA `date_range` 19.0.1.0.3](https://github.com/OCA/server-ux/tree/19.0/date_range) dan [OCA `report_xlsx` 19.0.1.0.4](https://github.com/OCA/reporting-engine/tree/19.0/report_xlsx); [requirements Odoo 19.0](https://github.com/odoo/odoo/blob/19.0/requirements.txt) mencantumkan XlsxWriter 3.1.9.
+- [OCA issue #1393: Migration to version 19.0](https://github.com/OCA/account-financial-reporting/issues/1393).
+- Internal: daftar menu yang terlihat oleh pengguna integrasi dan rekap data uji di atas.
 
 ## 6. Catatan data uji
 
