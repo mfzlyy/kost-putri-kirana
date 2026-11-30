@@ -303,6 +303,7 @@ Opsi B tidak menyediakan laporan sederhana yang diminta dan menambah beban peraw
 
 - Semua catatan berawalan `KPK-UJI-` di `kpk_odoo` adalah data uji dan tidak dihapus: partner #7 (`PNH-9001`) dan #8 (`VDR-9001`); faktur pelanggan #1 (`INV/2026/00001`, ref `KPK-UJI-PAY-000001`) beserta pembayaran `PBNK1/2026/00001`; tagihan vendor #3 (`KPK-UJI-TKT-0001-B`, Rp150.000) dan #4 (`KPK-UJI-TKT-0002-B`, Rp0); peralatan #1 `KPK-UJI AC Kamar 03`; permintaan perawatan #1 (`KPK-UJI-TKT-0001-M`).
 - Basis data Odoo untuk deployment dibuat baru, tanpa data uji.
+- Empat referensi lama `KPK-UJI-*` berasal dari uji API `odoo:uji-alur` yang memanggil Odoo langsung, bukan transaksi dari aksi web atau antrean ERP. Referensi tersebut tidak dihitung untuk TB-02. Gunakan [runbook KPK-53 dan matriks IV.4.3](uji-integrasi-kpk53.md) untuk uji web → Odoo.
 
 ## 7. Alat bantu
 
@@ -310,6 +311,7 @@ Opsi B tidak menyediakan laporan sederhana yang diminta dan menambah beban peraw
 |---|---|
 | `php artisan odoo:periksa` | Hanya membaca. Cek koneksi, pengguna dan grup, model dan field yang dibutuhkan, jurnal, mata uang, dan masa berlaku API key. Exit 1 bila ada GAGAL atau API key kurang dari 14 hari |
 | `php artisan odoo:uji-alur --ya` | Hanya `APP_ENV=local`. Membuat catatan uji `KPK-UJI-` dan menunjukkan bahwa menjalankannya ulang tidak menggandakan catatan |
+| `php artisan odoo:uji-integrasi` | Rekonsiliasi baca-saja data KPK-53; opsi `--siapkan` menjalankan aksi web dengan data fiktif. Lihat [runbook KPK-53](uji-integrasi-kpk53.md) |
 | `php artisan erp:kirim-tertunda` | Mengirim semua transaksi yang masih `menunggu` (bagian 8.5) |
 | `php artisan erp:cocokkan-peralatan` | Menautkan fasilitas web ke peralatan Odoo menurut nama; tanpa opsi hanya pratinjau (bagian 9.6) |
 | `tests/Feature/Odoo`, `tests/Feature/Integrasi` | Tes dengan `Http::fake()`; tidak memanggil Odoo sungguhan. `tests/Pest.php` memasang `Http::preventStrayRequests()` untuk semua tes Feature |
