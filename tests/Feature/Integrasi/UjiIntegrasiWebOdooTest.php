@@ -7,6 +7,7 @@ use App\Enums\StatusTiket;
 use App\Jobs\KirimSinkronisasiErp;
 use App\Models\Fasilitas;
 use App\Models\SinkronisasiErp;
+use App\Models\TiketKeluhan;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\Odoo\IntegrasiErpService;
@@ -132,13 +133,37 @@ it('mencatat dua permintaan pemeliharaan dari tiket selesai dengan peralatan ter
 
 function siapkanKpk53(bool $ujiGagal = false): void
 {
-    if (! $ujiGagal) {
+    if (! $ujiGagal || ! TiketKeluhan::query()->where('deskripsi', 'UJI KPK-53 T10')->exists()) {
         foreach (['UJI KPK-53 P01 Pompa', 'UJI KPK-53 P02 Kipas'] as $i => $nama) {
             Fasilitas::factory()->areaBersama()->create(['nama_fasilitas' => $nama, 'odoo_equipment_id' => 42 + $i]);
         }
+        fakeCekReferensiTiketKpk53();
+        expect(Artisan::call('odoo:uji-integrasi', ['--siapkan' => true]))->toBe(0);
     }
 
-    expect(Artisan::call('odoo:uji-integrasi', ['--siapkan' => true, '--uji-gagal' => $ujiGagal]))->toBe(0);
+    if ($ujiGagal) {
+        expect(Artisan::call('odoo:uji-integrasi', ['--siapkan' => true, '--uji-gagal' => true]))->toBe(0);
+    }
+}
+
+function fakeCekReferensiTiketKpk53(?string $bentrok = null): void
+{
+    Http::fake(function (Request $request) use ($bentrok) {
+        $tagihan = str_ends_with($request->url(), '/account.move/search_read');
+        $pemeliharaan = str_ends_with($request->url(), '/maintenance.request/search_read');
+        if ((! $tagihan && ! $pemeliharaan) || ($request->data()['fields'] ?? []) !== ['id']) {
+            return null;
+        }
+
+        $domain = $request->data()['domain'];
+        if ($tagihan) {
+            expect($domain[1])->toBe(['move_type', '=', 'in_invoice']);
+        } else {
+            expect(array_slice($domain[0], 0, 2))->toBe(['name', '=like']);
+        }
+
+        return Http::response($bentrok !== null && Str::before($domain[0][2], ' ') === $bentrok ? [['id' => 11]] : []);
+    });
 }
 
 it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau Odoo', function (string $varian, int $exit, string $ringkasan) {
@@ -147,7 +172,10 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
     $baris = SinkronisasiErp::query()->with(['pembayaran.tagihan', 'tiket.fasilitas', 'tiket.vendor'])->get()->keyBy('referensi_unik');
     expect($baris)->toHaveCount(12);
     foreach ($baris as $erp) {
-        $erp->forceFill(['status_sinkronisasi' => StatusSinkronisasi::Terkirim, 'odoo_record_id' => 999999])->save();
+        $erp->forceFill([
+            'status_sinkronisasi' => StatusSinkronisasi::Terkirim,
+            'odoo_record_id' => $varian === 'id berbeda' && $erp->tiket?->biaya_perbaikan === '0.00' ? 999999 : null,
+        ])->save();
     }
 
     Http::fake(function (Request $request) use ($baris, $varian) {
@@ -156,29 +184,42 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
 
         return Http::response(match ($jalur) {
             'res.users/context_get' => ['uid' => 1],
-            'account.move/search_read' => (function () use ($baris, $domain, $varian) {
+            'account.move/search_read' => (function () use ($baris, $domain, $varian, $request) {
                 expect(array_slice($domain, 0, 2))->toBe(['ref', '=']);
                 $erp = $baris[$domain[2]];
                 $p = $erp->pembayaran;
                 $t = $erp->tiket;
                 $nol = $t?->biaya_perbaikan === '0.00';
+                $lama = $varian === 'bentrok' && $t?->deskripsi === 'UJI KPK-53 T06';
                 $faktur = [
                     'id' => $erp->id + 100,
                     'move_type' => $p ? 'out_invoice' : 'in_invoice',
-                    'amount_total' => $varian === 'nominal' && $nol ? 1 : (float) ($p?->nominal_bayar ?? $t->biaya_perbaikan),
+                    'amount_total' => $lama ? 0 : ($varian === 'nominal' && $nol ? 1 : (float) ($p?->nominal_bayar ?? $t->biaya_perbaikan)),
                     'state' => 'posted',
-                    'invoice_date' => $p?->tagihan->periode->toDateString() ?? $t->tanggalSelesai()->toDateString(),
-                    'invoice_date_due' => $p?->tagihan->jatuh_tempo->toDateString(),
-                    'payment_state' => 'in_payment',
-                    'matched_payment_ids' => [$erp->id + 200],
+                    'invoice_date' => $lama ? '2026-11-27' : ($p?->tagihan->periode->toDateString() ?? $t->tanggalSelesai()->toDateString()),
+                    'invoice_date_due' => ($varian === 'false' && $p?->nominal_bayar === '1400000.00') ? false : $p?->tagihan->jatuh_tempo->toDateString(),
+                    'payment_state' => $p?->nominal_bayar === '1400000.00' ? 'paid' : 'in_payment',
+                    'reconciled_payment_ids' => [$erp->id + 200],
                     'partner_id' => [$t?->vendor_id, 'Vendor fiktif'],
+                    'create_date' => $lama ? '2026-11-27 03:00:00' : '2026-12-04 03:00:00',
                 ];
 
-                return match (true) {
+                $gerakan = match (true) {
                     $varian === 'ganda' && $nol => [$faktur, array_replace($faktur, ['id' => 77])],
                     $varian === 'menunggu' && $nol => [],
+                    $p !== null => [array_replace($faktur, [
+                        'id' => $erp->id + 500, 'move_type' => 'entry', 'invoice_date' => false,
+                        'invoice_date_due' => false, 'payment_state' => false, 'reconciled_payment_ids' => [],
+                    ]), $faktur],
                     default => [$faktur],
                 };
+                $filterJenis = $request->data()['domain'][1] ?? null;
+                if ($filterJenis === null) {
+                    return $gerakan;
+                }
+                expect($filterJenis)->toBe(['move_type', '=', $faktur['move_type']]);
+
+                return array_values(array_filter($gerakan, fn (array $move) => $move['move_type'] === $filterJenis[2]));
             })(),
             'account.payment/search_read' => (function () use ($baris, $domain) {
                 expect(array_slice($domain, 0, 2))->toBe(['memo', '=']);
@@ -187,12 +228,13 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
                 return [['id' => $erp->id + 200, 'date' => $erp->pembayaran->tanggal_bayar->toDateString(), 'amount' => (float) $erp->pembayaran->nominal_bayar]];
             })(),
             'res.partner/search_read' => [['ref' => "VDR-{$domain[2]}"]],
-            'maintenance.request/search_read' => (function () use ($baris, $domain) {
+            'maintenance.request/search_read' => (function () use ($baris, $domain, $varian) {
                 expect(array_slice($domain, 0, 2))->toBe(['name', '=like']);
                 $erp = $baris[Str::before($domain[2], ' ')];
 
                 return [['id' => $erp->id + 300, 'equipment_id' => [$erp->tiket->fasilitas->odoo_equipment_id, 'Peralatan'],
-                    'request_date' => $erp->tiket->tanggalSelesai()->toDateString(), 'stage_id' => [3, 'Selesai']]];
+                    'request_date' => $erp->tiket->tanggalSelesai()->toDateString(), 'stage_id' => [3, 'Selesai'],
+                    'create_date' => $varian === 'bentrok' && $erp->tiket->deskripsi === 'UJI KPK-53 T07' ? '2026-11-27 03:00:00' : '2026-12-04 03:00:00']];
             })(),
             'maintenance.stage/search_read' => [['done' => true]],
             default => throw new LogicException("Panggilan tak terduga: {$jalur}"),
@@ -207,11 +249,15 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
             $baris->first(fn (SinkronisasiErp $erp) => $erp->tiket?->biaya_perbaikan === '0.00')
                 ->forceFill(['status_sinkronisasi' => StatusSinkronisasi::Menunggu])->save();
         }
+        if ($varian === 'bentrok') {
+            $baris->first(fn (SinkronisasiErp $erp) => $erp->tiket?->deskripsi === 'UJI KPK-53 T06')
+                ->forceFill(['status_sinkronisasi' => StatusSinkronisasi::Gagal])->save();
+        }
         $sebelum = SinkronisasiErp::query()->orderBy('id')->get()->toArray();
         $perintah = $this->artisan('odoo:uji-integrasi', $varian === 'cocok' ? ['--cocokkan' => true] : [])
             ->expectsOutputToContain($ringkasan);
         if ($exit !== 0) {
-            $perintah->expectsOutputToContain('TIDAK COCOK');
+            $perintah->expectsOutputToContain(in_array($varian, ['bentrok', 'id berbeda'], true) ? 'BENTROK' : 'TIDAK COCOK');
         }
         $perintah->assertExitCode($exit)->run();
 
@@ -220,6 +266,19 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
         expect($csv)->toContain('in_payment', $ringkasan, 'P02')->not->toContain('999999')
             ->and($markdown)->toContain('Matriks IV.4.3', 'SHA commit:', $ringkasan)
             ->and(SinkronisasiErp::query()->orderBy('id')->get()->toArray())->toBe($sebelum);
+        $t01 = str_getcsv(Str::before(Str::after($csv, "\n"), "\n"), escape: '');
+        expect($t01[6])->toBe('1400000; bayar 1400000')
+            ->and($t01[8])->toBe('2026-11-01; jatuh tempo '.($varian === 'false' ? 'false' : '2026-11-10').'; bayar 2026-11-10')
+            ->and($t01[10])->toBe('ERP web: terkirim; Odoo: posted; paid; 1 pembayaran')
+            ->and($t01[11])->toBe('1')
+            ->and($t01[12])->toBe($varian === 'false' ? 'TIDAK COCOK' : 'COCOK');
+        if ($varian === 'bentrok') {
+            expect(substr_count($csv, ',BENTROK,'))->toBe(2)
+                ->and($csv)->toContain('catatan Odoo dibuat sebelum aksi web', '2026-11-27', 'Lihat bagian Bentrok referensi');
+        }
+        if ($varian === 'id berbeda') {
+            expect($csv)->toContain('ID Odoo tidak sama dengan ID pada sinkronisasi web');
+        }
         if ($varian === 'menunggu') {
             expect($csv)->toContain('ERP web: menunggu; Odoo: referensi belum ada');
         }
@@ -232,6 +291,9 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
     'nominal berbeda' => ['nominal', 1, '9/10 cocok; pemeliharaan 2/2 cocok'],
     'ganda' => ['ganda', 1, '9/10 cocok; pemeliharaan 2/2 cocok'],
     'menunggu' => ['menunggu', 1, '9/10 cocok; pemeliharaan 2/2 cocok'],
+    'field false' => ['false', 1, '9/10 cocok; pemeliharaan 2/2 cocok'],
+    'bentrok' => ['bentrok', 1, '9/10 cocok; pemeliharaan 1/2 cocok'],
+    'ID berbeda' => ['id berbeda', 1, '9/10 cocok; pemeliharaan 2/2 cocok'],
 ]);
 
 it('menyiapkan fasilitas, tidak menggandakan data saat dijalankan ulang, dan mengantrekan dua kiriman ulang', function () {
@@ -240,9 +302,11 @@ it('menyiapkan fasilitas, tidak menggandakan data saat dijalankan ulang, dan men
     foreach (Fasilitas::query()->orderBy('id')->get() as $i => $fasilitas) {
         $fasilitas->update(['odoo_equipment_id' => 42 + $i]);
     }
+    fakeCekReferensiTiketKpk53();
     $this->artisan('odoo:uji-integrasi', ['--siapkan' => true])->assertSuccessful();
     $this->artisan('odoo:uji-integrasi', ['--siapkan' => true])->assertSuccessful();
     expect(SinkronisasiErp::query()->count())->toBe(10);
+    expect(TiketKeluhan::query()->where('deskripsi', 'UJI KPK-53 T10')->sole()->status_tiket)->toBe(StatusTiket::Dikerjakan);
     siapkanKpk53(ujiGagal: true);
     $opsiUlang = ['--siapkan' => true, '--kirim-ulang' => true];
     $this->artisan('odoo:uji-integrasi', $opsiUlang)->expectsOutputToContain('belum berstatus gagal')->assertExitCode(1);
@@ -256,6 +320,23 @@ it('menyiapkan fasilitas, tidak menggandakan data saat dijalankan ulang, dan men
     Queue::assertPushed(KirimSinkronisasiErp::class, 2);
     expect($gagal->every(fn (SinkronisasiErp $erp) => $erp->fresh()->status_sinkronisasi === StatusSinkronisasi::Menunggu))->toBeTrue();
 });
+
+it('menolak menyiapkan tiket bila nomor berikutnya sudah dipakai di Odoo', function (string $akhiran) {
+    $this->artisan('odoo:uji-integrasi', ['--siapkan' => true, '--uji-gagal' => true])
+        ->expectsOutputToContain('Tiket T10 belum disiapkan')->assertExitCode(1);
+    Http::assertNothingSent();
+    $this->artisan('odoo:uji-integrasi', ['--siapkan' => true])->assertExitCode(1);
+    foreach (Fasilitas::query()->orderBy('id')->get() as $i => $fasilitas) {
+        $fasilitas->update(['odoo_equipment_id' => 42 + $i]);
+    }
+
+    $ref = "KPK-TKT-0001-{$akhiran}";
+    fakeCekReferensiTiketKpk53($ref);
+    $this->artisan('odoo:uji-integrasi', ['--siapkan' => true])
+        ->expectsOutputToContain("BENTROK: referensi sudah dipakai di Odoo: {$ref}")->assertExitCode(1);
+    expect(TiketKeluhan::query()->count())->toBe(0)
+        ->and(SinkronisasiErp::query()->count())->toBe(0);
+})->with(['tagihan' => 'B', 'pemeliharaan' => 'M']);
 
 it('memberi petunjuk jika belum ada data atau Odoo tidak bisa dihubungi', function () {
     $this->artisan('odoo:uji-integrasi')->expectsOutputToContain('Belum ada data uji KPK-53. Jalankan --siapkan')->assertExitCode(1);
