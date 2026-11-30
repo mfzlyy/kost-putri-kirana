@@ -131,13 +131,13 @@ it('mencatat dua permintaan pemeliharaan dari tiket selesai dengan peralatan ter
         ->and(bodyOdoo('maintenance.stage/search_read')['domain'])->toContain(['done', '=', true]);
 })->with(['P01' => [42, 'KLH-0006'], 'P02' => [43, 'KLH-0007']]);
 
-function siapkanKpk53(bool $ujiGagal = false): void
+function siapkanKpk53(bool $ujiGagal = false, ?string $bentrok = null): void
 {
     if (! $ujiGagal || ! TiketKeluhan::query()->where('deskripsi', 'UJI KPK-53 T10')->exists()) {
         foreach (['UJI KPK-53 P01 Pompa', 'UJI KPK-53 P02 Kipas'] as $i => $nama) {
             Fasilitas::factory()->areaBersama()->create(['nama_fasilitas' => $nama, 'odoo_equipment_id' => 42 + $i]);
         }
-        fakeCekReferensiTiketKpk53();
+        fakeCekReferensiTiketKpk53($bentrok);
         expect(Artisan::call('odoo:uji-integrasi', ['--siapkan' => true]))->toBe(0);
     }
 
@@ -167,11 +167,36 @@ function fakeCekReferensiTiketKpk53(?string $bentrok = null): void
 }
 
 it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau Odoo', function (string $varian, int $exit, string $ringkasan) {
+    if ($varian === 'pengganti') {
+        TiketKeluhan::factory()->create(['nomor_tiket' => 'KLH-0004']);
+    }
     siapkanKpk53();
     siapkanKpk53(ujiGagal: true);
+    $refLama = ['KPK-TKT-0005-B', 'KPK-TKT-0005-M', 'KPK-TKT-0006-B', 'KPK-TKT-0006-M'];
+    if ($varian === 'pengganti') {
+        SinkronisasiErp::query()->whereIn('referensi_unik', $refLama)->update(['status_sinkronisasi' => StatusSinkronisasi::Gagal]);
+        SinkronisasiErp::query()->where('referensi_unik', 'KPK-TKT-0005-M')->update(['status_sinkronisasi' => StatusSinkronisasi::Terkirim]);
+        $erpLama = SinkronisasiErp::query()->orderBy('id')->get()->toArray();
+        $tiketLama = TiketKeluhan::query()->orderBy('id')->get()->toArray();
+        Queue::fake();
+
+        $this->artisan('odoo:uji-integrasi', ['--siapkan' => true, '--ulang' => 'T06,T07'])
+            ->expectsOutputToContain('Tiket pengganti untuk T06, T07 siap')->assertExitCode(0);
+
+        $refBaru = ['KPK-TKT-0010-B', 'KPK-TKT-0010-M', 'KPK-TKT-0011-B', 'KPK-TKT-0011-M'];
+        Queue::assertPushed(KirimSinkronisasiErp::class, 4);
+        foreach ($refBaru as $ref) {
+            Queue::assertPushed(KirimSinkronisasiErp::class, fn (KirimSinkronisasiErp $job) => $job->sinkronisasi->referensi_unik === $ref);
+        }
+        expect(TiketKeluhan::query()->count())->toBe(count($tiketLama) + 2)
+            ->and(TiketKeluhan::query()->orderBy('id')->limit(count($tiketLama))->get()->toArray())->toBe($tiketLama)
+            ->and(SinkronisasiErp::query()->orderBy('id')->limit(count($erpLama))->get()->toArray())->toBe($erpLama)
+            ->and(TiketKeluhan::query()->whereIn('nomor_tiket', ['KLH-0010', 'KLH-0011'])->pluck('status_tiket')->all())
+            ->toBe([StatusTiket::Selesai, StatusTiket::Selesai]);
+    }
     $baris = SinkronisasiErp::query()->with(['pembayaran.tagihan', 'tiket.fasilitas', 'tiket.vendor'])->get()->keyBy('referensi_unik');
-    expect($baris)->toHaveCount(12);
-    foreach ($baris as $erp) {
+    expect($baris)->toHaveCount($varian === 'pengganti' ? 16 : 12);
+    foreach ($varian === 'pengganti' ? $baris->except($refLama) : $baris as $erp) {
         $erp->forceFill([
             'status_sinkronisasi' => StatusSinkronisasi::Terkirim,
             'odoo_record_id' => $varian === 'id berbeda' && $erp->tiket?->biaya_perbaikan === '0.00' ? 999999 : null,
@@ -279,6 +304,16 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
         if ($varian === 'id berbeda') {
             expect($csv)->toContain('ID Odoo tidak sama dengan ID pada sinkronisasi web');
         }
+        if ($varian === 'pengganti') {
+            foreach (['T06' => '0010-B', 'T07' => '0011-B', 'P01' => '0010-M', 'P02' => '0011-M'] as $no => $suffix) {
+                $lama = ['0010' => '0005', '0011' => '0006'][substr($suffix, 0, 4)].substr($suffix, 4);
+                $row = str_getcsv(Str::before(Str::after($csv, "\n{$no},"), "\n"), escape: '');
+                expect($row[2])->toContain("KPK-TKT-{$suffix}; menggantikan KPK-TKT-{$lama}")
+                    ->and($row[11])->toBe('COCOK')
+                    ->and($markdown)->toContain("KPK-TKT-{$suffix}; menggantikan KPK-TKT-{$lama}");
+            }
+            Http::assertNotSent(fn (Request $request) => in_array(Str::before((string) ($request->data()['domain'][0][2] ?? ''), ' '), $refLama, true));
+        }
         if ($varian === 'menunggu') {
             expect($csv)->toContain('ERP web: menunggu; Odoo: referensi belum ada');
         }
@@ -294,6 +329,7 @@ it('melaporkan seluruh referensi dari pencarian Odoo tanpa menulis ke web atau O
     'field false' => ['false', 1, '9/10 cocok; pemeliharaan 2/2 cocok'],
     'bentrok' => ['bentrok', 1, '9/10 cocok; pemeliharaan 1/2 cocok'],
     'ID berbeda' => ['id berbeda', 1, '9/10 cocok; pemeliharaan 2/2 cocok'],
+    'tiket pengganti dan pemeliharaan' => ['pengganti', 0, '10/10 cocok; pemeliharaan 2/2 cocok'],
 ]);
 
 it('menyiapkan fasilitas, tidak menggandakan data saat dijalankan ulang, dan mengantrekan dua kiriman ulang', function () {
@@ -337,6 +373,43 @@ it('menolak menyiapkan tiket bila nomor berikutnya sudah dipakai di Odoo', funct
     expect(TiketKeluhan::query()->count())->toBe(0)
         ->and(SinkronisasiErp::query()->count())->toBe(0);
 })->with(['tagihan' => 'B', 'pemeliharaan' => 'M']);
+
+it('menolak seluruh daftar pengganti bila nomor kedua masih bentrok', function (string $akhiran) {
+    $ref = "KPK-TKT-0007-{$akhiran}";
+    siapkanKpk53(bentrok: $ref);
+    Queue::fake();
+    $sebelum = SinkronisasiErp::query()->orderBy('id')->get()->toArray();
+
+    $this->artisan('odoo:uji-integrasi', ['--siapkan' => true, '--ulang' => 'T06,T07'])
+        ->expectsOutputToContain("BENTROK: referensi sudah dipakai di Odoo: {$ref}")->assertExitCode(1);
+
+    expect(TiketKeluhan::query()->count())->toBe(5)
+        ->and(SinkronisasiErp::query()->orderBy('id')->get()->toArray())->toBe($sebelum);
+    Queue::assertNothingPushed();
+})->with(['tagihan' => 'B', 'pemeliharaan' => 'M']);
+
+it('menolak opsi pengganti yang kosong atau tidak valid', function (array $opsi, string $pesan) {
+    $this->artisan('odoo:uji-integrasi', $opsi)->expectsOutputToContain($pesan)->assertExitCode(2);
+    expect(TiketKeluhan::query()->count())->toBe(0);
+    Http::assertNothingSent();
+    Queue::assertNothingPushed();
+})->with([
+    'kosong' => [['--siapkan' => true, '--ulang' => ''], 'Isi --ulang'],
+    'tanpa nilai' => [['--siapkan' => true, '--ulang' => null], 'Isi --ulang'],
+    'pembayaran' => [['--siapkan' => true, '--ulang' => 'T06,T01'], 'Isi --ulang'],
+    'duplikat' => [['--siapkan' => true, '--ulang' => 'T06,T06'], 'Isi --ulang'],
+    'tanpa siapkan' => [['--ulang' => 'T06'], 'hanya dengan --siapkan'],
+    'dengan kirim ulang' => [['--siapkan' => true, '--kirim-ulang' => true, '--ulang' => 'T06'], 'secara terpisah'],
+]);
+
+it('tidak membuat tiket pengganti untuk skenario yang belum pernah disiapkan', function () {
+    $this->artisan('odoo:uji-integrasi', ['--siapkan' => true, '--ulang' => 'T06'])
+        ->expectsOutputToContain('Tiket T06 belum disiapkan')->assertExitCode(1);
+    expect(TiketKeluhan::query()->count())->toBe(0)
+        ->and(Fasilitas::query()->count())->toBe(0);
+    Http::assertNothingSent();
+    Queue::assertNothingPushed();
+});
 
 it('memberi petunjuk jika belum ada data atau Odoo tidak bisa dihubungi', function () {
     $this->artisan('odoo:uji-integrasi')->expectsOutputToContain('Belum ada data uji KPK-53. Jalankan --siapkan')->assertExitCode(1);

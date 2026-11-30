@@ -39,6 +39,7 @@ class OdooUjiIntegrasi extends Command
         {--cocokkan : Baca dan rekonsiliasi data web dan Odoo (bawaan)}
         {--uji-gagal : Dengan --siapkan, antrekan hanya T05 dan T10 saat Odoo berhenti}
         {--kirim-ulang : Dengan --siapkan, antrekan ulang T05 dan T10 yang gagal}
+        {--ulang= : Dengan --siapkan, buat tiket pengganti untuk daftar skenario tiket, misalnya T06,T07}
         {--paksa : Izinkan lingkungan production atau basis data Odoo selain kpk_odoo}';
 
     protected $description = 'Siapkan atau rekonsiliasi uji integrasi web dan Odoo KPK-53';
@@ -65,6 +66,10 @@ class OdooUjiIntegrasi extends Command
 
     private const UJI_GAGAL = ['T05', 'T10'];
 
+    private const SKENARIO_TIKET = ['T06', 'T07', 'T08', 'T09', 'T10'];
+
+    private const PENANDA_PENGGANTI = '; menggantikan ';
+
     private const KOLOM = [
         'No', 'Fitur', 'Skenario', 'Referensi web (ID + referensi_unik)', 'Model Odoo + ID',
         'Nominal diharapkan', 'Nominal aktual', 'Tanggal diharapkan', 'Tanggal aktual',
@@ -81,24 +86,36 @@ class OdooUjiIntegrasi extends Command
 
         $siapkan = $this->option('siapkan');
         $ujiGagal = $this->option('uji-gagal');
-        $ulang = $this->option('kirim-ulang');
+        $kirimUlang = $this->option('kirim-ulang');
+        $ulang = $this->option('ulang');
+        $adaUlang = $ulang !== null || $this->input->hasParameterOption('--ulang', true);
 
-        if (($siapkan && $this->option('cocokkan')) || (! $siapkan && ($ujiGagal || $ulang)) || ($ujiGagal && $ulang)) {
-            $this->error('Pilih --siapkan atau --cocokkan. Gunakan --uji-gagal atau --kirim-ulang hanya dengan --siapkan dan secara terpisah.');
+        if (($siapkan && $this->option('cocokkan')) || (! $siapkan && ($ujiGagal || $kirimUlang || $adaUlang))
+            || count(array_filter([$ujiGagal, $kirimUlang, $adaUlang])) > 1) {
+            $this->error('Pilih --siapkan atau --cocokkan. Gunakan --uji-gagal, --kirim-ulang, atau --ulang hanya dengan --siapkan dan secara terpisah.');
 
             return self::INVALID;
         }
 
-        if ($ulang) {
+        if ($kirimUlang) {
             return $this->kirimUlang();
         }
 
-        return $siapkan ? $this->siapkan($odoo, (bool) $ujiGagal) : $this->cocokkan($odoo);
+        $pengganti = $adaUlang ? array_map(trim(...), explode(',', $ulang ?? '')) : [];
+
+        if (array_diff($pengganti, self::SKENARIO_TIKET) !== [] || $pengganti !== array_unique($pengganti)) {
+            $this->error('Isi --ulang dengan daftar skenario tiket T06 sampai T10 tanpa duplikat, misalnya --ulang=T06,T07.');
+
+            return self::INVALID;
+        }
+
+        return $siapkan ? $this->siapkan($odoo, (bool) $ujiGagal, $pengganti) : $this->cocokkan($odoo);
     }
 
-    private function siapkan(OdooClient $odoo, bool $ujiGagal): int
+    /** @param list<string> $pengganti */
+    private function siapkan(OdooClient $odoo, bool $ujiGagal, array $pengganti): int
     {
-        if (! $ujiGagal) {
+        if (! $ujiGagal && $pengganti === []) {
             $belumTertaut = [];
 
             foreach (self::FASILITAS as $nama) {
@@ -118,7 +135,7 @@ class OdooUjiIntegrasi extends Command
         }
 
         try {
-            $pesan = DB::transaction(fn () => $this->siapkanSkenario($odoo, $ujiGagal));
+            $pesan = DB::transaction(fn () => $this->siapkanSkenario($odoo, $ujiGagal, $pengganti));
         } catch (OdooException) {
             $pesan = 'Referensi tiket belum dapat diperiksa di Odoo. Nyalakan Odoo dan jalankan php artisan odoo:periksa sebelum --siapkan.';
         }
@@ -129,17 +146,32 @@ class OdooUjiIntegrasi extends Command
             return self::FAILURE;
         }
 
-        $this->info($ujiGagal
-            ? 'T05 dan T10 siap. Proses antrean saat Odoo berhenti dan pastikan keduanya gagal sebelum menyalakan Odoo.'
-            : 'Skenario normal dan P01–P02 siap. Proses antrean sebelum menghentikan Odoo untuk --siapkan --uji-gagal.');
+        $this->info(match (true) {
+            $pengganti !== [] => 'Tiket pengganti untuk '.implode(', ', $pengganti).' siap. Proses antrean saat Odoo menyala, lalu jalankan --cocokkan.',
+            $ujiGagal => 'T05 dan T10 siap. Proses antrean saat Odoo berhenti dan pastikan keduanya gagal sebelum menyalakan Odoo.',
+            default => 'Skenario normal dan P01–P02 siap. Proses antrean sebelum menghentikan Odoo untuk --siapkan --uji-gagal.',
+        });
 
         return self::SUCCESS;
     }
 
-    private function siapkanSkenario(OdooClient $odoo, bool $ujiGagal): ?string
+    /** @param list<string> $pengganti */
+    private function siapkanSkenario(OdooClient $odoo, bool $ujiGagal, array $pengganti): ?string
     {
         // Gunakan kunci yang sama dengan ajukanKeluhan agar nomor yang diperiksa tidak disela tiket lain.
         DB::select('select pg_advisory_xact_lock(?)', [TiketKeluhan::KUNCI_NOMOR_TIKET]);
+
+        $tiketLama = [];
+        foreach ($pengganti as $no) {
+            $tiket = $this->sumber($no);
+            if (! $tiket instanceof TiketKeluhan) {
+                return "Tiket {$no} belum disiapkan. --ulang hanya menggantikan tiket uji yang sudah ada.";
+            }
+            if (isset(self::FASILITAS[$no]) && $tiket->fasilitas?->odoo_equipment_id === null) {
+                return "Peralatan Odoo untuk {$no} belum tertaut. Jalankan erp:cocokkan-peralatan --simpan sebelum --ulang.";
+            }
+            $tiketLama[$no] = $tiket;
+        }
 
         $tiketGagal = $this->sumber('T10');
         if ($ujiGagal && ! $tiketGagal instanceof TiketKeluhan) {
@@ -147,7 +179,10 @@ class OdooUjiIntegrasi extends Command
         }
 
         if (! $ujiGagal) {
-            $bentrok = $this->cekNomorTiket($odoo);
+            $jumlahTiket = $pengganti === []
+                ? count(array_filter(self::SKENARIO_TIKET, fn (string $no) => $this->sumber($no) === null))
+                : count($pengganti);
+            $bentrok = $this->cekNomorTiket($odoo, $jumlahTiket);
 
             if ($bentrok !== []) {
                 return 'BENTROK: referensi sudah dipakai di Odoo: '.implode(', ', $bentrok)
@@ -156,6 +191,14 @@ class OdooUjiIntegrasi extends Command
         }
 
         $pengelola = $this->akun('pengelola', PeranPengguna::Pengelola);
+        if ($tiketLama !== []) {
+            foreach ($tiketLama as $no => $tiket) {
+                $this->buatTiket($no, self::SKENARIO[$no][2], $pengelola, $tiket);
+            }
+
+            return null;
+        }
+
         $periode = CarbonImmutable::now('Asia/Jakarta')->startOfMonth()->subMonth();
 
         foreach (self::SKENARIO as $no => [, , $nominal]) {
@@ -178,16 +221,12 @@ class OdooUjiIntegrasi extends Command
     }
 
     /** @return list<string> */
-    private function cekNomorTiket(OdooClient $odoo): array
+    private function cekNomorTiket(OdooClient $odoo, int $jumlah): array
     {
         $berikut = (int) substr(TiketKeluhan::nomorBerikutnya(), 4);
         $bentrok = [];
 
-        foreach (['T06', 'T07', 'T08', 'T09', 'T10'] as $no) {
-            if ($this->sumber($no) !== null) {
-                continue;
-            }
-
+        for ($i = 0; $i < $jumlah; $i++) {
             $tiket = new TiketKeluhan(['nomor_tiket' => sprintf('KLH-%04d', $berikut++)]);
             $biaya = $tiket->referensiErp('B');
             $pemeliharaan = $tiket->referensiErp('M');
@@ -231,7 +270,7 @@ class OdooUjiIntegrasi extends Command
         $pembayaran->terima($pengelola);
     }
 
-    private function buatTiket(string $no, int $biaya, User $pengelola): void
+    private function buatTiket(string $no, int $biaya, User $pengelola, ?TiketKeluhan $tiketLama = null): void
     {
         $penghuni = $this->penghuni($no);
         $namaVendor = $no === 'T07' ? 'vendor-b' : 'vendor-a';
@@ -241,14 +280,15 @@ class OdooUjiIntegrasi extends Command
             'jenis_layanan' => 'Perbaikan uji',
             'no_telepon' => '000000000000',
         ]);
-        $fasilitas = $this->fasilitasUji(self::FASILITAS[$no] ?? "UJI KPK-53 {$no}");
+        $fasilitas = $tiketLama->fasilitas ?? $this->fasilitasUji(self::FASILITAS[$no] ?? "UJI KPK-53 {$no}");
         $waktu = CarbonImmutable::now('Asia/Jakarta');
+        $deskripsi = "UJI KPK-53 {$no}".($tiketLama === null ? '' : self::PENANDA_PENGGANTI.$tiketLama->nomor_tiket);
 
-        Date::withTestNow($no === 'T09' ? $waktu->subDay()->setTime(0, 5) : $waktu, function () use ($no, $biaya, $pengelola, $penghuni, $akunVendor, $vendor, $fasilitas): void {
-            $tiket = TiketKeluhan::ajukanKeluhan($penghuni, LokasiKeluhan::AreaBersama, $fasilitas, "UJI KPK-53 {$no}", $penghuni->user);
+        Date::withTestNow($no === 'T09' ? $waktu->subDay()->setTime(0, 5) : $waktu, function () use ($no, $biaya, $pengelola, $penghuni, $akunVendor, $vendor, $fasilitas, $deskripsi, $tiketLama): void {
+            $tiket = TiketKeluhan::ajukanKeluhan($penghuni, LokasiKeluhan::AreaBersama, $fasilitas, $deskripsi, $penghuni->user);
             $tiket->tugaskanVendor($vendor, 'Perbaikan uji', 'Khusus uji KPK-53.', $pengelola);
             $tiket->mulaiKerjakan($akunVendor);
-            if ($no !== 'T10') {
+            if ($no !== 'T10' || $tiketLama !== null) {
                 $tiket->selesaikan($biaya, $akunVendor);
             }
         });
@@ -298,9 +338,13 @@ class OdooUjiIntegrasi extends Command
             default => $no,
         };
 
+        $deskripsi = "UJI KPK-53 {$tiket}";
+
         return TiketKeluhan::query()->with(['sinkronisasi', 'vendor', 'fasilitas', 'riwayatStatus'])
-            ->where('deskripsi', "UJI KPK-53 {$tiket}")
-            ->whereRelation('penghuni.user', 'email', $this->emailUji($tiket))->first();
+            ->where(fn ($query) => $query->where('deskripsi', $deskripsi)
+                ->orWhere('deskripsi', 'like', $deskripsi.self::PENANDA_PENGGANTI.'KLH-%'))
+            ->whereRelation('penghuni.user', 'email', $this->emailUji($tiket))
+            ->latest('id')->first();
     }
 
     private function kirimUlang(): int
@@ -405,6 +449,13 @@ class OdooUjiIntegrasi extends Command
 
         $ref = $web->referensi_unik
             ?? ($sumber instanceof Pembayaran ? sprintf('KPK-PAY-%06d', $sumber->id) : $sumber->referensiErp($pemeliharaan ? 'M' : 'B'));
+        $catatanPengganti = '';
+        if ($sumber instanceof TiketKeluhan && str_contains($sumber->deskripsi, self::PENANDA_PENGGANTI)) {
+            $nomorLama = Str::after($sumber->deskripsi, self::PENANDA_PENGGANTI);
+            $tiketLama = new TiketKeluhan(['nomor_tiket' => $nomorLama]);
+            $catatanPengganti = self::PENANDA_PENGGANTI.$tiketLama->referensiErp($pemeliharaan ? 'M' : 'B');
+        }
+
         $rekonsiliasi = $pemeliharaan && $sumber instanceof TiketKeluhan
             ? $this->cocokkanPemeliharaan($odoo, $ref, $sumber)
             : $this->cocokkanKeuangan($odoo, $ref, $sumber);
@@ -420,7 +471,7 @@ class OdooUjiIntegrasi extends Command
         }
 
         return [
-            ($sumber instanceof Pembayaran ? 'Pembayaran' : 'Tiket')." #{$sumber->id}; ERP #".($web->id ?? '-')."; {$ref}",
+            ($sumber instanceof Pembayaran ? 'Pembayaran' : 'Tiket')." #{$sumber->id}; ERP #".($web->id ?? '-')."; {$ref}{$catatanPengganti}",
             $model.' #'.($ids !== [] ? implode(', #', $ids) : '-'),
             $nominal, $nominalAktual, $tanggal, $tanggalAktual, $status,
             "ERP web: {$statusWeb}; Odoo: ".($jumlah === 0 ? 'referensi belum ada' : $statusAktual),

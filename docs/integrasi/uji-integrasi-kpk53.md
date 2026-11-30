@@ -29,9 +29,15 @@ Target TB-02 ([PRD, Bagian 10](../PRD.md#10-kriteria-sukses--penerimaan-rilis)):
 
 ### Bentrok referensi
 
-- Jika `--siapkan` menampilkan `BENTROK`, nomor berikutnya di web sudah dipakai oleh tagihan vendor atau permintaan pemeliharaan di Odoo. Perintah menolak membuat transaksi uji baru dan mencetak referensinya. Ini bisa terjadi jika basis data web di-reset tetapi basis data Odoo lama dipertahankan.
-- Jika matriks menandai `BENTROK`, catat referensi, ID, dan alasan yang ditampilkan. Jangan klik **Kirim Ulang** untuk bentrok, mengedit referensi, atau menghapus dokumen Odoo yang sudah `posted`. Pada data uji lama, jalankan ulang `--cocokkan` saja untuk membaca faktur dan pembayaran yang sudah terkirim; perintah ini tidak mengirim ulang transaksi.
-- Untuk mengulang seluruh uji, gunakan salinan uji terisolasi dari backup web dan Odoo yang konsisten sebelum skenario dibuat, atau siapkan kedua basis data uji baru bersama. Jangan pulihkan web saja terhadap Odoo lama, dan jangan menimpa instance yang sedang digunakan.
+Untuk hasil awal M, T06/T07 memakai KLH-0005/0006 yang bentrok, sementara T08–T10 sudah memakai KLH-0007–0009. Biarkan Odoo menyala, lalu:
+
+1. Jalankan `php artisan odoo:uji-integrasi --cocokkan` untuk membaca ulang faktur dan pembayaran T01–T05 tanpa mengirim ulang. Kode keluar masih bisa bukan 0 karena tiket lama bentrok. Salin matriks awal bila ingin menyimpannya.
+2. Jalankan `php artisan odoo:uji-integrasi --siapkan --ulang=T06,T07`. Hanya dua tiket pengganti yang dibuat dan diselesaikan lewat alur web. Nomor mengikuti urutan web (KLH-0010/0011 bila belum ada tiket lain); P01/P02 mengikuti tiket pengganti T06/T07. Jangan ulangi perintah ini setelah berhasil, karena setiap pemanggilan membuat tiket pengganti baru.
+3. Jalankan `php artisan queue:work --stop-when-empty`, lalu `php artisan odoo:uji-integrasi --cocokkan`. Matriks memakai tiket terbaru serta mencantumkan referensi yang diganti, misalnya `menggantikan KPK-TKT-0005-B`. T01–T05 dan T08–T10 tidak dibuat ulang.
+
+Jika `--siapkan --ulang` menampilkan `BENTROK`, salah satu referensi berikutnya sudah ada di Odoo dan tidak ada tiket pengganti yang dibuat. Catat referensinya. Jangan klik **Kirim Ulang** pada baris lama, mengedit referensi, atau menghapus dokumen Odoo yang sudah `posted`. Baris lama tetap utuh, termasuk yang berstatus `gagal`.
+
+Jika nomor berikutnya masih bentrok atau seluruh uji perlu diulang dari awal, gunakan salinan uji terisolasi dari backup web dan Odoo yang sepasang sebelum skenario dibuat, atau siapkan kedua basis data uji baru bersama. Jangan pulihkan web saja terhadap Odoo lama dan jangan menimpa instance yang sedang digunakan.
 
 ## Matriks IV.4.3
 
