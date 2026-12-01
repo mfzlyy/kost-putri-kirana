@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Produksi berada di belakang nginx dan Cloudflare Tunnel; skema https dan IP klien dibaca dari X-Forwarded-*.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'peran' => PastikanPeran::class,
             'akun.aktif' => PastikanAkunAktif::class,

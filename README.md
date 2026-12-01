@@ -140,6 +140,7 @@ C:\php84\php.exe artisan migrate
 - **BRD**: `docs/BRD.md` - Business Requirements (aturan bisnis ATB-xx)
 - **ERD**: `docs/erd/erd_kost_putri_kirana.sql` - Skema database
 - **Design**: `docs/design/DESIGN.md` - Panduan desain UI
+- **Deploy produksi (Prized)**: `docs/deploy/runbook-prized.md` - Runbook deploy, backup, dan pemulihan
 
 ## Status
 

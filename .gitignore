@@ -39,3 +39,10 @@ yarn-error.log
 /AGENTS.md
 /opencode.json
 /opencode.jsonc
+
+# Deploy produksi (rahasia dan backup)
+/deploy/.env
+/deploy/.env.*
+!/deploy/.env.production.example
+/deploy/odoo/odoo.conf
+/deploy/backup/
