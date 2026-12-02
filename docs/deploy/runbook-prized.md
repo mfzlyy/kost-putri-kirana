@@ -206,13 +206,23 @@ Quick Tunnel.
 
 ## 14. Reset sebelum dipakai sungguhan
 
+Jalankan **sekali setelah uji ulang selesai**, sebelum memasukkan data sungguhan. Pastikan tidak ada yang sedang
+menggunakan web atau Odoo. Ambil versi terbaru repo, lalu jalankan dari terminal di akar repo:
+
 ```bash
-deploy/cek-data-uji.sh
+deploy/reset-data.sh
 ```
 
-Semua angka harus 0 (akun `uji-kpk53-%`, kamar `UJI53-%`, nama/deskripsi `UJI KPK-53%`, referensi Odoo
-`KPK-UJI-%`). Bila ada yang bukan 0, data uji pernah masuk produksi: jangan hapus manual; pulihkan dari set
-backup sebelum data uji masuk, atau lapor untuk dibuatkan langkah pembersihan.
+Skrip menjeda web dan antrean, menjalankan `deploy/backup.sh`, lalu meminta konfirmasi `RESET`. Jika backup gagal
+atau konfirmasi tidak cocok, data tidak dihapus. Reset mengosongkan kamar, penghuni, kontrak, tagihan, pembayaran
+beserta bukti bayar, keluhan, dan antrean ERP. Akun pemilik, pengelola, dan vendor non-uji serta pengaturan web
+tetap ada. Di Odoo, hanya faktur, pembayaran, permintaan perawatan, dan partner berpenanda integrasi web yang
+dihapus. Perusahaan, jurnal Cash, pengguna integrasi, API key, dan peralatan tetap ada.
+
+Periksa hitungan sisa data operasional dan hasil `deploy/cek-data-uji.sh`. Jika ada data uji langsung di Odoo
+(`KPK-UJI-*`) atau peralatan uji yang masih terlapor, jangan pakai data itu untuk produksi; laporkan untuk diperiksa.
+Jika reset gagal setelah konfirmasi, jangan buka akses atau lanjut memasukkan data: periksa galat, atau gunakan
+`deploy/pulihkan.sh` dengan **satu set backup** yang baru dicetak skrip.
 
 ## 15. Pindah ke DigitalOcean
 
