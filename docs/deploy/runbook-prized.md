@@ -224,9 +224,9 @@ Periksa hitungan sisa data operasional dan hasil `deploy/cek-data-uji.sh`. Jika 
 Jika reset gagal setelah konfirmasi, jangan buka akses atau lanjut memasukkan data: periksa galat, atau gunakan
 `deploy/pulihkan.sh` dengan **satu set backup** yang baru dicetak skrip.
 
-## 15. Pindah ke DigitalOcean
+## 15. Pindah ke Azure
 
-Ikuti [runbook migrasi DigitalOcean](runbook-digitalocean.md) untuk memindahkan data dan domain yang sama, termasuk langkah cutover dan rollback.
+Ikuti [runbook migrasi Azure](runbook-azure.md) untuk memindahkan data dan domain yang sama, termasuk langkah cutover dan rollback.
 
 ## 16. Pemecahan masalah
 
