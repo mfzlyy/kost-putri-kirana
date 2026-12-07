@@ -42,7 +42,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ## 2. Salin konfigurasi dan build (sebelum waktu henti)
 
-Di Prized, catat revisi yang menjalankan produksi (cocokkan dengan deploy terakhir, jangan sekadar mengambil cabang terbaru). Di VM Azure, clone memakai akses GitHub milik sendiri. Pakai revisi yang sama; tunda upgrade sampai migrasi berhasil.
+Di Prized, catat revisi yang menjalankan produksi (cocokkan dengan deploy terakhir, jangan sekadar mengambil cabang terbaru). Di VM Azure, clone memakai akses GitHub milik sendiri. Pada clone baru, arahkan cabang lokal `master` ke revisi itu agar tetap melacak `origin/master` untuk deploy berikutnya. Tunda upgrade sampai migrasi berhasil.
 
 ```bash
 git rev-parse HEAD
@@ -51,7 +51,7 @@ git rev-parse HEAD
 ```bash
 git clone https://github.com/mfzlyy/kost-putri-kirana.git ~/kost-putri-kirana
 cd ~/kost-putri-kirana
-git checkout --detach SHA_PRODUKSI
+git checkout -B master SHA_PRODUKSI
 mkdir -p -m 700 deploy/backup
 ```
 
