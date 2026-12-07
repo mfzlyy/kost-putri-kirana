@@ -226,12 +226,7 @@ Jika reset gagal setelah konfirmasi, jangan buka akses atau lanjut memasukkan da
 
 ## 15. Pindah ke DigitalOcean
 
-1. Siapkan droplet (Docker, swap, clone) sesuai bagian 2 sampai 4.
-2. Salin `deploy/.env` dan `deploy/odoo/odoo.conf` dari box lama lewat `scp` (chmod 600 untuk `.env`).
-3. Di box lama: `deploy/backup.sh`, lalu salin set backup terbaru ke `deploy/backup/` di droplet.
-4. Di droplet: `$DC build`, `$DC up -d db odoo-db`, lalu `deploy/pulihkan.sh deploy/backup/<set>`.
-5. Pindahkan tunnel (named tunnel cukup memindahkan `TUNNEL_TOKEN`), cek bagian 11, lalu matikan box lama
-   (`$DC down`, tanpa `-v`).
+Ikuti [runbook migrasi DigitalOcean](runbook-digitalocean.md) untuk memindahkan data dan domain yang sama, termasuk langkah cutover dan rollback.
 
 ## 16. Pemecahan masalah
 
