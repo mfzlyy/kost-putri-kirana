@@ -116,7 +116,8 @@ services:
       retries: 10
     mem_limit: 512m
 
-  # Dikunci ke odoo:19.0 (latest sudah Odoo 20). Hanya dibuka di 127.0.0.1, tidak lewat tunnel.
+  # Dikunci ke odoo:19.0 (latest sudah Odoo 20). Port host tetap di 127.0.0.1.
+  # Named tunnel menjangkau Odoo lewat jaringan tunnel; set proxy_mode = True di deploy/odoo/odoo.conf.
   odoo:
     image: odoo:19.0
     restart: unless-stopped
@@ -133,7 +134,7 @@ services:
       - kpk_prod_odoo_data:/var/lib/odoo
       - ./odoo/odoo.conf:/etc/odoo/odoo.conf:ro
       - ./../docker/odoo/addons:/mnt/extra-addons:ro
-    networks: [aplikasi, odoo]
+    networks: [aplikasi, odoo, tunnel]
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8069/web/health || exit 1"]
       interval: 15s
@@ -156,7 +157,8 @@ services:
     mem_limit: 64m
 
   # Named tunnel untuk domain sendiri: COMPOSE_PROFILES=named dan TUNNEL_TOKEN di deploy/.env.
-  # Atur hostname publik -> http://web:80 di dasbor Cloudflare Zero Trust.
+  # Di Cloudflare Zero Trust: kostputrikirana.my.id -> http://web:80.
+  # Untuk odoo.kostputrikirana.my.id -> http://odoo:8069, aktifkan Cloudflare Access terlebih dahulu.
   cloudflared-named:
     image: cloudflare/cloudflared:2026.11.2
     profiles: [named]

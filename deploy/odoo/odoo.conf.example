@@ -7,8 +7,9 @@ admin_passwd = GANTI_DENGAN_RAHASIA
 db_name = kpk_odoo
 dbfilter = ^kpk_odoo$
 list_db = False
-; Odoo tidak berada di belakang tunnel; hanya dibuka di 127.0.0.1:8069.
-proxy_mode = False
+; Untuk odoo.kostputrikirana.my.id lewat named tunnel, lindungi hostname dengan Cloudflare Access.
+; Pada box yang sudah berjalan, atur juga nilai ini di deploy/odoo/odoo.conf.
+proxy_mode = True
 without_demo = True
 workers = 0
 max_cron_threads = 1
