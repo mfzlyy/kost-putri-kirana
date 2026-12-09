@@ -9,6 +9,7 @@ dbfilter = ^kpk_odoo$
 list_db = False
 ; Untuk odoo.kostputrikirana.my.id lewat named tunnel, lindungi hostname dengan Cloudflare Access.
 ; Pada box yang sudah berjalan, atur juga nilai ini di deploy/odoo/odoo.conf.
+; Parameter URL Odoo untuk named tunnel: lihat docs/deploy/runbook-prized.md bagian 9.
 proxy_mode = True
 without_demo = True
 workers = 0

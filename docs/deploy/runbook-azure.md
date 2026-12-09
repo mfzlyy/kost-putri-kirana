@@ -161,7 +161,8 @@ curl -fsS https://kostputrikirana.my.id/up
 
 - Pastikan Cloudflare menampilkan connector Azure aktif; cek HTTPS, login pemilik/pengelola, riwayat tagihan, dan buka bukti bayar lama dari akun berhak.
 - Jika hostname Odoo sudah dipublikasikan, uji bahwa hanya pengguna yang lolos Cloudflare Access dapat
-  mencapai halaman login Odoo.
+  mencapai halaman login Odoo. Periksa [parameter sistem Odoo](runbook-prized.md#publikasikan-odoo-lewat-named-tunnel)
+  dan pastikan laporan PDF yang sudah ada tampil dengan tata letak yang benar.
 - Buka Odoo lewat hostname tersebut atau via SSH dari laptop, cek catatan dan lampiran yang sudah ada, lalu
   cek satu sinkronisasi sah (jangan buat data uji di produksi). Untuk SSH, gunakan port lokal lain jika 8069
   sudah dipakai.

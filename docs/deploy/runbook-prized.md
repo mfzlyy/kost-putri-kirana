@@ -173,6 +173,18 @@ Di Cloudflare Zero Trust, buat aplikasi **Access** untuk `odoo.kostputrikirana.m
 pengguna yang berhak **sebelum** menambahkan rute hostname tersebut ke `http://odoo:8069` pada named tunnel
 yang sama. Quick Tunnel tetap hanya meneruskan aplikasi web. Tidak perlu membuka port 8069 pada box.
 
+Masuk ke Odoo sebagai admin, aktifkan mode pengembang, lalu buka **Settings > Technical > System Parameters**.
+Atur parameter berikut agar tautan Odoo tetap memakai HTTPS dan pembuat PDF mengambil aset langsung dari Odoo
+tanpa melewati Cloudflare Access:
+
+| Parameter | Nilai |
+| --- | --- |
+| `web.base.url` | `https://odoo.kostputrikirana.my.id` |
+| `web.base.url.freeze` | `True` |
+| `report.url` | `http://localhost:8069` |
+
+Unduh satu laporan PDF yang sudah ada dan periksa tata letaknya.
+
 ## 10. Backup harian
 
 ```bash
