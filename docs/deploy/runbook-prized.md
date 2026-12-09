@@ -88,7 +88,8 @@ Cek: `$DC ps` menampilkan semua layanan `healthy` atau `running`.
 
 ## 7. Odoo: perusahaan, pengguna integrasi, API key
 
-Odoo hanya terbuka di `127.0.0.1:8069` box, tidak lewat tunnel. Dari laptop, buka terowongan SSH:
+Port Odoo di host tetap terikat ke `127.0.0.1:8069`. Untuk setup awal atau saat hostname Odoo belum
+dipublikasikan lewat named tunnel (bagian 9), buka terowongan SSH dari laptop:
 
 ```bash
 ssh -L 8069:127.0.0.1:8069 <pengguna>@<box>
@@ -150,6 +151,40 @@ Named tunnel (domain sendiri, URL tetap): buat tunnel di Cloudflare Zero Trust d
 tersebut, lalu `$DC up -d --remove-orphans` dan `$DC exec app php artisan optimize`. `perbarui-url.sh` tidak
 dipakai untuk named tunnel.
 
+### Publikasikan Odoo lewat named tunnel
+
+Untuk box yang sudah menjalankan named tunnel, jalankan:
+
+```bash
+cd ~/kost-putri-kirana
+git pull --ff-only
+nano deploy/odoo/odoo.conf
+```
+
+Di bagian `[options]`, ubah atau tambahkan `proxy_mode = True` dan pertahankan `list_db = False`.
+Jangan timpa berkas konfigurasi dari contoh karena berkas di box berisi rahasia. Simpan, lalu buat ulang
+kedua layanan tanpa membuat ulang dependensinya:
+
+```bash
+docker compose -f deploy/compose.prod.yml --env-file deploy/.env up -d --no-deps --force-recreate odoo cloudflared-named
+```
+
+Di Cloudflare Zero Trust, buat aplikasi **Access** untuk `odoo.kostputrikirana.my.id` dan izinkan hanya
+pengguna yang berhak **sebelum** menambahkan rute hostname tersebut ke `http://odoo:8069` pada named tunnel
+yang sama. Quick Tunnel tetap hanya meneruskan aplikasi web. Tidak perlu membuka port 8069 pada box.
+
+Masuk ke Odoo sebagai admin, aktifkan mode pengembang, lalu buka **Settings > Technical > System Parameters**.
+Atur parameter berikut agar tautan Odoo tetap memakai HTTPS dan pembuat PDF mengambil aset langsung dari Odoo
+tanpa melewati Cloudflare Access:
+
+| Parameter | Nilai |
+| --- | --- |
+| `web.base.url` | `https://odoo.kostputrikirana.my.id` |
+| `web.base.url.freeze` | `True` |
+| `report.url` | `http://localhost:8069` |
+
+Unduh satu laporan PDF yang sudah ada dan periksa tata letaknya.
+
 ## 10. Backup harian
 
 ```bash
@@ -174,6 +209,8 @@ secara berkala (box tunggal bukan backup).
 - [ ] `$DC ps`: db, app, web, odoo-db, odoo `healthy`; queue, scheduler, cloudflared `running`.
 - [ ] `curl -fsS http://127.0.0.1:8080/up` dan `curl -fsS http://127.0.0.1:8069/web/health` di box.
 - [ ] URL tunnel terbuka lewat HTTPS, halaman login tampil, aset CSS/JS termuat, tanpa peringatan mixed content.
+- [ ] Jika hostname Odoo dipublikasikan, `https://odoo.kostputrikirana.my.id` meminta autentikasi Cloudflare
+  Access dan hanya pengguna yang diizinkan dapat mencapai halaman login Odoo.
 - [ ] Login pemilik dan pengelola berhasil; logout dan login lagi (cookie aman).
 - [ ] Unggah bukti bayar JPG/PDF di bawah 5 MB berhasil; berkas di atas 5 MB ditolak dengan pesan validasi.
 - [ ] Bukti bayar hanya terbuka untuk pengguna yang berhak (bukan URL publik).

@@ -146,6 +146,11 @@ $DC exec app php artisan schedule:list
 
 Periksa dahulu: layanan sehat, `odoo:periksa` berhasil, dan tidak ada migrasi tertunda. Di Cloudflare Zero Trust, pertahankan tunnel **`kpk-prized`**, hostname publik **`kostputrikirana.my.id` → `http://web:80`**, dan DNS yang sama. Compose memakai token connector dari `deploy/.env`; tidak perlu membuat tunnel/DNS baru, menjalankan cloudflared di host, atau menjalankan `perbarui-url.sh`. Pastikan connector Prized sudah tidak aktif. Mulai langkah di bawah, VM Azure menjadi sumber data utama (job Odoo dapat mulai berjalan saat restart).
 
+Jika `odoo.kostputrikirana.my.id` sudah dipublikasikan, pertahankan rutenya ke `http://odoo:8069` dan
+kebijakan Cloudflare Access. Sebelum cutover, pastikan salinan `deploy/backup/odoo.conf.asli` yang akan
+dipulihkan di bawah berisi `proxy_mode = True` dan tetap memakai `list_db = False` agar perubahan berlaku
+saat Odoo dibuat ulang.
+
 ```bash
 cp -p deploy/backup/odoo.conf.asli deploy/odoo/odoo.conf
 $DC up -d --force-recreate --wait --wait-timeout 300 odoo
@@ -155,7 +160,12 @@ curl -fsS https://kostputrikirana.my.id/up
 ```
 
 - Pastikan Cloudflare menampilkan connector Azure aktif; cek HTTPS, login pemilik/pengelola, riwayat tagihan, dan buka bukti bayar lama dari akun berhak.
-- Buka Odoo via SSH dari laptop, cek catatan dan lampiran yang sudah ada, lalu cek satu sinkronisasi sah (jangan buat data uji di produksi). Gunakan port lokal lain jika 8069 sudah dipakai.
+- Jika hostname Odoo sudah dipublikasikan, uji bahwa hanya pengguna yang lolos Cloudflare Access dapat
+  mencapai halaman login Odoo. Periksa [parameter sistem Odoo](runbook-prized.md#publikasikan-odoo-lewat-named-tunnel)
+  dan pastikan laporan PDF yang sudah ada tampil dengan tata letak yang benar.
+- Buka Odoo lewat hostname tersebut atau via SSH dari laptop, cek catatan dan lampiran yang sudah ada, lalu
+  cek satu sinkronisasi sah (jangan buat data uji di produksi). Untuk SSH, gunakan port lokal lain jika 8069
+  sudah dipakai.
 
 ```bash
 ssh -N -L 8069:127.0.0.1:8069 "$AZURE"
